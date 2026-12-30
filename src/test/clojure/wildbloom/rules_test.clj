@@ -205,4 +205,11 @@
                 "{:link [1 2]}" "{:link [1 2 99999999999]}" "{:chew 3}" "{:streak 8}" "{:foods [\"Not An Item\"]}"
                 (apply str (repeat 60000 "["))]]
     (is (nil? (data/read :sporecaster text)) (subs text 0 (min 60 (count text)))))
-  (is (= {:mana 1000} (data/read :sporecaster "{:mana 5000, :stray 1}")) "no fuller than it can be, and nothing extra"))
+  (is (= {:mana 1000} (data/read :sporecaster "{:mana 5000, :stray 1}")) "no fuller than it can be, and nothing extra")
+  (testing "nor anything hidden in a burst, which could be too deep to write down again"
+    (doseq [depth (range 250 10000 250)]
+      (let [deep (str (apply str (repeat depth "[")) (apply str (repeat depth "]")))
+            data (data/read :stillpool (str "{:shot {:dir [0.0 0.0 1.0], :born 1, :stray " deep "}}"))]
+        (is (contains? #{nil "{:shot {:dir [0.0 0.0 1.0], :born 1}}"}
+                       (when data (try (data/write data) (catch StackOverflowError _ "too deep to write"))))
+            (str depth " deep"))))))
