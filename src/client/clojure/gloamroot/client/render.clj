@@ -14,7 +14,10 @@
 
 (def full-bright (int 0xF000F0))
 (def mana-texture (delay (registry/id "textures/block/mana.png")))
-(def pod-texture (delay (registry/id "textures/block/sporecaster.png")))
+(def pod-textures
+  "One for each kind of caster, under its own name."
+  (delay (into {} (for [[kind {:keys [role]}] rules/kinds :when (= :spreader role)]
+                    [kind (registry/id (str "textures/block/" (name kind) ".png"))]))))
 (def burst-texture (delay (registry/id "textures/effect/burst.png")))
 
 (defmacro ^:private submit!
@@ -57,7 +60,7 @@
     (quad out pose [[lo y hi] [hi y hi] [hi y lo] [lo y lo]] [a a b b] [0 1 0] 0xF0FFFFFF full-bright)))
 
 (defn- draw-pool [^LivingRenderState state poses queue]
-  (let [fullness (rules/fullness :stillpool (.data state))
+  (let [fullness (rules/fullness (.kind state) (.data state))
         time     (.time state)]
     (when (pos? fullness)
       (submit! queue poses (RenderTypes/entityTranslucent @mana-texture) [pose out]
@@ -91,7 +94,7 @@
   [^LivingRenderState state ^PoseStack poses queue]
   (let [[dx dy dz] (:aim (.data state) [0.0 0.0 -1.0])
         light   (.lightCoords state)
-        full    (rules/fullness :sporecaster (.data state))
+        full    (rules/fullness (.kind state) (.data state))
         age     (or (shot-age state) 1000.0)
         kick    (* 0.16 (Math/exp (* -0.35 (max 0.0 (double age)))))
         breath  (* 0.012 (Math/sin (* 0.09 (.time state))))
@@ -101,7 +104,7 @@
     (.rotate poses (.rotationYXZ (Quaternionf.) (float (Math/atan2 dx dz)) (float (- (Math/asin dy))) (float 0)))
     (.translate poses 0.0 0.0 (- kick))
     (.scale poses (float girth) (float girth) (float (- 2.0 girth)))
-    (submit! queue poses (RenderTypes/entityCutout @pod-texture) [pose out]
+    (submit! queue poses (RenderTypes/entityCutout (@pod-textures (.kind state))) [pose out]
              (box out pose [-5 -5 -6] [5 5 3] ribs ribs light light)
              (box out pose [-3 -3 3] [3 3 5] lip lip light light)
              (box out pose [-4 -4 5] [4 4 7] lip mouth light full-bright))
@@ -128,9 +131,10 @@
   "A comet: the burst drawn again where it was a moment ago, smaller and dimmer each time."
   [^LivingRenderState state poses queue camera]
   (when-let [age (shot-age state)]
-    (when (<= 0.0 (double age) (double rules/burst-lifetime))
+    (when (<= 0.0 (double age) (double (rules/burst-lifetime (.kind state))))
       (let [dir   (:dir (:shot (.data state)))
-            left  (/ (rules/burst-mana (long age)) (double (:load rules/burst)))
+            ;; Against a gold caster's, so that you can see how little copper carries.
+            left  (/ (rules/burst-mana (.kind state) (long age)) (double (rules/burst-load :sporecaster)))
             pulse (+ 1.0 (* 0.08 (Math/sin (* 0.9 (double age)))))
             color (get-in rules/kinds [:sporecaster :color])]
         (dotimes [i tail]
@@ -143,8 +147,8 @@
         (mote poses queue camera (rules/burst-offset dir age) (* 0.2 pulse (+ 0.5 (* 0.5 left))) 0xFFFFFFFF)))))
 
 (defn draw [^LivingRenderState state poses queue camera]
-  (case (.kind state)
-    :stillpool   (draw-pool state poses queue)
-    :sporecaster (do (draw-pod state poses queue)
-                     (draw-burst state poses queue camera))
+  (case (rules/role (.kind state))
+    :pool     (draw-pool state poses queue)
+    :spreader (do (draw-pod state poses queue)
+                  (draw-burst state poses queue camera))
     nil))

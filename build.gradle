@@ -78,7 +78,7 @@ tasks.register('checkClojure', JavaExec) {
 	classpath = sourceSets.client.runtimeClasspath
 	mainClass = 'clojure.main'
 	// Some of Minecraft's classes will not load until its registries are up, as they are in the real game.
-	args '-e', "(net.minecraft.SharedConstants/tryDetectVersion) (net.minecraft.server.Bootstrap/bootStrap) (run! require '[gloamroot.registry gloamroot.world gloamroot.twig gloamroot.allbough gloamroot.core gloamroot.dev gloamroot.client.wisp gloamroot.client.render gloamroot.client.sky])"
+	args '-e', "(net.minecraft.SharedConstants/tryDetectVersion) (net.minecraft.server.Bootstrap/bootStrap) (run! require '[gloamroot.registry gloamroot.wild gloamroot.world gloamroot.twig gloamroot.allbough gloamroot.core gloamroot.dev gloamroot.client.wisp gloamroot.client.render gloamroot.client.sky])"
 }
 
 processResources {

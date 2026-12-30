@@ -1,0 +1,11 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/greyroot_top", "greyroot_top": "gloamroot:block/greyroot_top", "greyroot_tip": "gloamroot:block/greyroot_tip", "greyroot_thick": "gloamroot:block/greyroot_thick", "greyroot_ridge": "gloamroot:block/greyroot_ridge", "greyroot_thin": "gloamroot:block/greyroot_thin", "greyroot_hairs": "gloamroot:block/greyroot_hairs"},
+	"elements": [
+		{"from": [5, 6, 9], "to": [11, 12, 16], "faces": {"up": {"texture": "#greyroot_top", "uv": [0, 0, 6, 7]}, "down": {"texture": "#greyroot_top", "uv": [0, 0, 6, 7]}, "north": {"texture": "#greyroot_tip", "uv": [0, 0, 6, 6]}, "east": {"texture": "#greyroot_thick", "uv": [0, 0, 7, 6]}, "west": {"texture": "#greyroot_thick", "uv": [0, 0, 7, 6]}}, "rotation": {"origin": [8, 8, 16], "x": 8, "y": 0, "z": 0}},
+		{"from": [6, 8, 3], "to": [10, 12, 10], "faces": {"up": {"texture": "#greyroot_ridge", "uv": [0, 0, 4, 7]}, "down": {"texture": "#greyroot_ridge", "uv": [0, 0, 4, 7]}, "north": {"texture": "#greyroot_tip", "uv": [0, 0, 4, 4]}, "east": {"texture": "#greyroot_thin", "uv": [0, 0, 7, 4]}, "west": {"texture": "#greyroot_thin", "uv": [0, 0, 7, 4]}}, "rotation": {"origin": [8, 8, 16], "x": -6, "y": 0, "z": 0}},
+		{"from": [2.0, 0.5, 9], "to": [14.0, 8.5, 9], "rotation": {"origin": [8, 0.5, 9], "x": 0, "y": 0, "z": 0}, "faces": {"north": {"texture": "#greyroot_hairs", "uv": [12, 0, 0, 8]}, "south": {"texture": "#greyroot_hairs", "uv": [0, 0, 12, 8]}}, "shade_direction_override": "up"},
+		{"from": [2.0, 0.5, 10], "to": [14.0, 8.5, 10], "rotation": {"origin": [8, 0.5, 10], "x": 0, "y": 90, "z": 0}, "faces": {"north": {"texture": "#greyroot_hairs", "uv": [12, 0, 0, 8]}, "south": {"texture": "#greyroot_hairs", "uv": [0, 0, 12, 8]}}, "shade_direction_override": "up"}
+	]
+}

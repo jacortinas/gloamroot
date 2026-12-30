@@ -219,7 +219,34 @@
     (photo context "10-face-to-face")
     (check! (= "west" facing) "a plant should look at whoever plants it")))
 
-(def pockets ["emberbell" "rainbell" "supperbell" "hearthbell" "stillpool" "sporecaster" "changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig"])
+(defn- show-the-new!
+  "The wild plants in a row, copper at its four ages beside gold and stone, and a root in a bank."
+  [^ClientGameTestContext context game]
+  (commands! game (concat ["gamemode spectator @a" "kill @e[type=item]" "fill -12 -59 16 12 -55 26 air" "fill -12 -60 16 12 -60 26 grass_block"
+                           "fill 6 -59 23 11 -57 25 stone" "fill 6 -56 23 11 -56 25 grass_block"
+                           "setblock 7 -58 22 gloamroot:greyroot[facing=north]" "setblock 9 -58 22 gloamroot:greyroot[facing=north,grown=false]"]
+                          (map-indexed #(str "setblock " (- (* 2 (long %1)) 6) " -59 21 " %2)
+                                       ["poppy" "gloamroot:duskwort" "gloamroot:cinderwort" "gloamroot:rillstar" "gloamroot:mawroot" "gloamroot:ashlily"])
+                          (for [i (range 4)] (str "setblock " (- (* 2 (long i)) 11) " -59 18 gloamroot:copper_sporecaster[green=" i "]"))
+                          (for [i (range 4)] (str "setblock " (- (* 2 (long i)) 2) " -59 18 gloamroot:copper_basin[green=" i "]"))
+                          ["setblock -3 -59 18 gloamroot:sporecaster" "setblock 6 -59 18 gloamroot:stillpool"
+                           "tp @a 1.5 -57.6 18.6 0 24"]))
+  (.waitTicks context 30)
+  (photo context "13-wild-plants")
+  (doseq [i (range 4)] (fill! game [(- (* 2 (long i)) 2) -59 18] (* 500 (inc (long i)))))
+  (commands! game ["tp @a 8.8 -57.8 19.4 0 12"])
+  (.waitTicks context 10)
+  (photo context "14-greyroot")
+  (commands! game ["tp @a -7.6 -57.2 14.4 0 30"])
+  (.waitTicks context 10)
+  (photo context "15-copper-casters")
+  (commands! game ["tp @a 1.6 -57.0 14.4 0 32"])
+  (.waitTicks context 10)
+  (photo context "16-copper-basins"))
+
+(def pockets ["emberbell" "rainbell" "supperbell" "hearthbell" "stillpool" "sporecaster" "changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig"
+              "duskwort" "cinderwort" "rillstar" "mawroot" "ashlily" "greyroot" "copper_sporecaster" "copper_basin"
+              "copper_sporecaster[block_state={green:\"3\"}]" "copper_basin[block_state={green:\"3\"}]"])
 
 (defn- turn-out-pockets!
   "Everything the mod adds, as it looks in the hand, the hotbar and the inventory."
@@ -227,7 +254,7 @@
   (let [toggle-hud  #(.runOnClient context (reify FailableConsumer (accept [_ client] (.toggle (.-hud (.-gui ^Minecraft client))))))
         inventory   (reify Function (apply [_ options] (.-keyInventory ^Options options)))]
     (commands! game (into ["clear @a" "gamemode survival @a" "tp @a 0.5 -59 5.5 180 10"]
-                          (map-indexed (fn [i item] (str "item replace entity @a " (if (< i 9) (str "hotbar." i) "inventory.0") " with gloamroot:" item)) pockets)))
+                          (map-indexed (fn [i item] (str "item replace entity @a " (if (< i 9) (str "hotbar." i) (str "inventory." (- i 9))) " with gloamroot:" item)) pockets)))
     (toggle-hud)
     (.waitTicks context 10)
     ;; At the window's own size: Minecraft lays the hotbar out for the window, not for a larger photo.
@@ -266,6 +293,7 @@
     (craft-by-hand! context game)
     (cook-by-hand! context game)
     (meet-by-hand! context game)
+    (show-the-new! context game)
     (turn-out-pockets! context game)
     (let [before (pool-mana game)
           save   (.getWorldSave game)]

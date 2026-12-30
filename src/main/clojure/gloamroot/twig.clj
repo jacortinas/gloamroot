@@ -16,12 +16,12 @@
   "Where to aim to hit what was touched: into a pool, at the middle of another caster, or at the very spot."
   [level pos ^BlockHitResult hit]
   (let [[x y z] pos]
-    (case (some-> (world/living-at level pos) .kind)
-      :stillpool   [(+ x 0.5) (+ y 0.3) (+ z 0.5)]
-      :sporecaster (world/middle pos)
+    (case (world/role-at level pos)
+      :pool     [(+ x 0.5) (+ y 0.3) (+ z 0.5)]
+      :spreader (world/middle pos)
       (let [^Vec3 v (.getLocation hit)] [(.x v) (.y v) (.z v)]))))
 
-(defn- caster? [level pos] (= :sporecaster (some-> (world/living-at level pos) .kind)))
+(defn- caster? [level pos] (= :spreader (world/role-at level pos)))
 
 (defn touch!
   "Server side. Returns :chosen, :released, :aimed, :missed or nil if there was nothing to do."

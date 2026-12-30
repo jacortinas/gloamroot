@@ -1,0 +1,16 @@
+{
+	"variants": {
+		"green=0": {
+			"model": "gloamroot:block/copper_basin"
+		},
+		"green=1": {
+			"model": "gloamroot:block/copper_basin_1"
+		},
+		"green=2": {
+			"model": "gloamroot:block/copper_basin_2"
+		},
+		"green=3": {
+			"model": "gloamroot:block/copper_basin_3"
+		}
+	}
+}

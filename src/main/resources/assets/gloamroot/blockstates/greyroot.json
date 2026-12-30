@@ -1,0 +1,34 @@
+{
+	"variants": {
+		"facing=north,grown=true": {
+			"model": "gloamroot:block/greyroot"
+		},
+		"facing=north,grown=false": {
+			"model": "gloamroot:block/greyroot_stump"
+		},
+		"facing=east,grown=true": {
+			"model": "gloamroot:block/greyroot",
+			"y": 90
+		},
+		"facing=east,grown=false": {
+			"model": "gloamroot:block/greyroot_stump",
+			"y": 90
+		},
+		"facing=south,grown=true": {
+			"model": "gloamroot:block/greyroot",
+			"y": 180
+		},
+		"facing=south,grown=false": {
+			"model": "gloamroot:block/greyroot_stump",
+			"y": 180
+		},
+		"facing=west,grown=true": {
+			"model": "gloamroot:block/greyroot",
+			"y": 270
+		},
+		"facing=west,grown=false": {
+			"model": "gloamroot:block/greyroot_stump",
+			"y": 270
+		}
+	}
+}

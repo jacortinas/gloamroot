@@ -113,6 +113,51 @@ public final class GardenTest {
 	}
 
 	@GameTest(maxTicks = 20, padding = 32)
+	public void flowersKnowTheirSoil(GameTestHelper helper) {
+		run("flowers-know-their-soil", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void boneMealNowAndThen(GameTestHelper helper) {
+		run("bone-meal-now-and-then", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void flowersSpreadAndStop(GameTestHelper helper) {
+		run("flowers-spread-and-stop", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void greyrootGrowsBack(GameTestHelper helper) {
+		run("greyroot-grows-back", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void wildThingsAreToldWhereToGrow(GameTestHelper helper) {
+		run("wild-things-are-told-where-to-grow", helper);
+	}
+
+	@GameTest(maxTicks = 500, padding = 32)
+	public void copperMakesAWeakGarden(GameTestHelper helper) {
+		run("copper-makes-a-weak-garden", helper);
+	}
+
+	@GameTest(maxTicks = 100, padding = 32)
+	public void copperCannotMakeDewsteel(GameTestHelper helper) {
+		run("copper-cannot-make-dewsteel", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void copperGreensAndIsKept(GameTestHelper helper) {
+		run("copper-greens-and-is-kept", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void copperKeepsItsAgeInTheHand(GameTestHelper helper) {
+		run("copper-keeps-its-age-in-the-hand", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
 	public void memorySurvivesSaving(GameTestHelper helper) {
 		run("memory-survives-saving", helper);
 	}

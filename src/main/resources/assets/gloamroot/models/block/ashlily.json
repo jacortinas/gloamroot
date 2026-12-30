@@ -1,0 +1,13 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/ashlily", "ashlily": "gloamroot:block/ashlily", "ashlily_throat": "gloamroot:block/ashlily_throat", "ashlily_petal": "gloamroot:block/ashlily_petal"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#ashlily", "uv": [16, 0, 0, 16]}, "south": {"texture": "#ashlily", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#ashlily", "uv": [16, 0, 0, 16]}, "south": {"texture": "#ashlily", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [5.671, 7.6, 8.47], "to": [10.671, 15.6, 8.47], "rotation": {"origin": [8.171, 7.6, 8.47], "x": 40, "y": 20.0, "z": 0}, "faces": {"north": {"texture": "#ashlily_throat", "uv": [5, 0, 0, 8]}, "south": {"texture": "#ashlily_petal", "uv": [0, 0, 5, 8]}}, "light_emission": 7, "shade_direction_override": "up"},
+		{"from": [5.97, 7.6, 7.829], "to": [10.97, 15.6, 7.829], "rotation": {"origin": [8.47, 7.6, 7.829], "x": 40, "y": 110.0, "z": 0}, "faces": {"north": {"texture": "#ashlily_throat", "uv": [5, 0, 0, 8]}, "south": {"texture": "#ashlily_petal", "uv": [0, 0, 5, 8]}}, "light_emission": 7, "shade_direction_override": "up"},
+		{"from": [5.329, 7.6, 7.53], "to": [10.329, 15.6, 7.53], "rotation": {"origin": [7.829, 7.6, 7.53], "x": 40, "y": 200.0, "z": 0}, "faces": {"north": {"texture": "#ashlily_throat", "uv": [5, 0, 0, 8]}, "south": {"texture": "#ashlily_petal", "uv": [0, 0, 5, 8]}}, "light_emission": 7, "shade_direction_override": "up"},
+		{"from": [5.03, 7.6, 8.171], "to": [10.03, 15.6, 8.171], "rotation": {"origin": [7.53, 7.6, 8.171], "x": 40, "y": 290.0, "z": 0}, "faces": {"north": {"texture": "#ashlily_throat", "uv": [5, 0, 0, 8]}, "south": {"texture": "#ashlily_petal", "uv": [0, 0, 5, 8]}}, "light_emission": 7, "shade_direction_override": "up"}
+	]
+}

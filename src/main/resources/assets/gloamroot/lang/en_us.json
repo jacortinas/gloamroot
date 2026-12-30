@@ -12,5 +12,14 @@
 	"block.gloamroot.greenleaf": "Greenleaf",
 	"block.gloamroot.pale_greenleaf": "Pale Greenleaf",
 	"block.gloamroot.greenleaf_vein": "Greenleaf Vein",
-	"biome.gloamroot.greenwood": "Greenwood"
+	"biome.gloamroot.greenwood": "Greenwood",
+	"block.gloamroot.duskwort": "Duskwort",
+	"block.gloamroot.cinderwort": "Cinderwort",
+	"block.gloamroot.rillstar": "Rillstar",
+	"block.gloamroot.mawroot": "Mawroot",
+	"block.gloamroot.ashlily": "Ashlily",
+	"block.gloamroot.greyroot": "Greyroot",
+	"item.gloamroot.greyroot": "Greyroot",
+	"block.gloamroot.copper_sporecaster": "Copper Sporecaster",
+	"block.gloamroot.copper_basin": "Copper Basin"
 }

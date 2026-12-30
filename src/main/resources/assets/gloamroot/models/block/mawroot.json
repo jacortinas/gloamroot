@@ -1,0 +1,13 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/mawroot", "mawroot": "gloamroot:block/mawroot", "mawroot_flesh": "gloamroot:block/mawroot_flesh", "mawroot_skin": "gloamroot:block/mawroot_skin", "mawroot_small_flesh": "gloamroot:block/mawroot_small_flesh", "mawroot_small_skin": "gloamroot:block/mawroot_small_skin"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#mawroot", "uv": [16, 0, 0, 16]}, "south": {"texture": "#mawroot", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#mawroot", "uv": [16, 0, 0, 16]}, "south": {"texture": "#mawroot", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [4.5, 9.6, 7.2], "to": [11.5, 16.6, 7.2], "rotation": {"origin": [8, 9.6, 7.2], "x": 66, "y": 12, "z": 0}, "faces": {"north": {"texture": "#mawroot_flesh", "uv": [7, 0, 0, 7]}, "south": {"texture": "#mawroot_skin", "uv": [0, 0, 7, 7]}}, "light_emission": 5, "shade_direction_override": "up"},
+		{"from": [4.5, 9.6, 7.2], "to": [11.5, 16.6, 7.2], "rotation": {"origin": [8, 9.6, 7.2], "x": 8, "y": 12, "z": 0}, "faces": {"north": {"texture": "#mawroot_skin", "uv": [7, 0, 0, 7]}, "south": {"texture": "#mawroot_flesh", "uv": [0, 0, 7, 7]}}, "light_emission": 5, "shade_direction_override": "up"},
+		{"from": [8.5, 4.4, 9.6], "to": [13.5, 9.4, 9.6], "rotation": {"origin": [11, 4.4, 9.6], "x": 66, "y": 48, "z": 0}, "faces": {"north": {"texture": "#mawroot_small_flesh", "uv": [5, 0, 0, 5]}, "south": {"texture": "#mawroot_small_skin", "uv": [0, 0, 5, 5]}}, "light_emission": 5, "shade_direction_override": "up"},
+		{"from": [8.5, 4.4, 9.6], "to": [13.5, 9.4, 9.6], "rotation": {"origin": [11, 4.4, 9.6], "x": 8, "y": 48, "z": 0}, "faces": {"north": {"texture": "#mawroot_small_skin", "uv": [5, 0, 0, 5]}, "south": {"texture": "#mawroot_small_flesh", "uv": [0, 0, 5, 5]}}, "light_emission": 5, "shade_direction_override": "up"}
+	]
+}

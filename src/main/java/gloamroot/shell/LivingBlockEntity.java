@@ -37,7 +37,7 @@ public class LivingBlockEntity extends BlockEntity {
 	}
 
 	public Object kind() {
-		return ((LivingBlock) getBlockState().getBlock()).kind;
+		return ((LivingBlock) getBlockState().getBlock()).kindOf(getBlockState());
 	}
 
 	public Object data() {

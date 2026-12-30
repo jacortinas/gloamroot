@@ -9,21 +9,24 @@
            (net.minecraft.resources Identifier)
            (net.minecraft.server.level ServerLevel)
            (net.minecraft.sounds SoundEvent SoundEvents SoundSource)
+           (net.minecraft.tags ItemTags)
+           (net.minecraft.world InteractionHand InteractionResult)
            (net.minecraft.world.entity LivingEntity)
            (net.minecraft.world.entity.item ItemEntity)
+           (net.minecraft.world.entity.player Player)
            (net.minecraft.world.food FoodProperties)
            (net.minecraft.world.item Item ItemStack Items)
            (net.minecraft.world.item.component CookingFuel)
            (net.minecraft.world.item.crafting AbstractCookingRecipe RecipeHolder SingleRecipeInput)
            (net.minecraft.world.level ClipContext ClipContext$Block ClipContext$Fluid Level)
-           (net.minecraft.world.level.block AbstractFurnaceBlock Block CropBlock LeavesBlock)
+           (net.minecraft.world.level.block AbstractFurnaceBlock Block CropBlock LeavesBlock LevelEvent)
            (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity)
            (net.minecraft.world.level.block.state BlockState)
            (net.minecraft.world.level.storage.loot LootContext LootContext$Builder LootParams$Builder)
            (net.minecraft.world.level.storage.loot.parameters LootContextParamSets)
            (net.minecraft.world.phys AABB BlockHitResult HitResult$Type Vec3)
            (net.minecraft.world.phys.shapes CollisionContext)
-           (gloamroot.shell LivingBlockEntity Wisp)))
+           (gloamroot.shell CopperBlock LivingBlockEntity Wisp)))
 
 (set! *warn-on-reflection* true)
 
@@ -41,6 +44,7 @@
 (defn- block-of "The block a point is in." [point] (mapv #(long (Math/floor (double %))) point))
 (defn middle [pos] (mapv #(+ 0.5 (double %)) pos))
 (defn- kind-at [level pos] (some-> (living-at level pos) .kind))
+(defn role-at [level pos] (some-> (kind-at level pos) rules/role))
 (defn- color [kind] (get-in rules/kinds [kind :color]))
 
 (defn- cube
@@ -55,7 +59,7 @@
 
 ;; --- flight ---------------------------------------------------------------
 
-(def receivers #{:stillpool :sporecaster})
+(def receivers #{:pool :spreader})
 
 (defn- wall-between
   "Where something solid stops a burst between two points, or nil. Leaves and plants let it through."
@@ -67,16 +71,16 @@
       (vec3-> (.getLocation hit)))))
 
 (defn- travel
-  "What happens to a burst from `pos` as it turns `age` ticks old:
+  "What happens to a burst of that kind from `pos` as it turns `age` ticks old:
   [:flying], [:landed pos], [:splashed point], [:faded point], or [:lost] if it strays out of the loaded world."
-  [^Level level pos dir age]
+  [^Level level kind pos dir age]
   (let [at (fn [age] (mapv + pos (rules/burst-offset dir age)))
         to (at age)
         in (block-of to)]
     (cond
       (not (.isLoaded level (->pos in)))                    [:lost]
-      (zero? (rules/burst-mana age))                        [:faded to]
-      (and (not= in pos) (receivers (kind-at level in)))    [:landed in]
+      (zero? (rules/burst-mana kind age))                        [:faded to]
+      (and (not= in pos) (receivers (role-at level in)))    [:landed in]
       :else (if-let [wall (wall-between level (at (max 0 (dec (long age)))) to)]
               [:splashed wall]
               [:flying]))))
@@ -84,12 +88,13 @@
 (defn landing
   "The receiver a burst from `pos` would reach, or nil."
   [level pos dir]
-  (loop [age 0]
-    (let [[outcome where] (travel level pos dir age)]
-      (case outcome
-        :flying (recur (inc age))
-        :landed where
-        nil))))
+  (when-let [kind (kind-at level pos)]
+    (loop [age 0]
+      (let [[outcome where] (travel level kind pos dir age)]
+        (case outcome
+          :flying (recur (inc age))
+          :landed where
+          nil)))))
 
 ;; --- senses ---------------------------------------------------------------
 
@@ -181,7 +186,7 @@
 
 (defn- find-nearest [level pos {:keys [to within]}]
   (->> (cube pos within 3)
-       (filter #(= to (kind-at level %)))
+       (filter #(= to (role-at level %)))
        (sort-by #(distance-sq pos %))
        first))
 
@@ -190,7 +195,7 @@
   [level pos state link]
   (cond
     (nil? link)                                                    state
-    (and (:link state) (= (:to link) (kind-at level (:link state)))) state
+    (and (:link state) (= (:to link) (role-at level (:link state)))) state
     (pos? (long (:search state 0)))                                (-> state (dissoc :link) (update :search dec))
     :else (if-let [found (find-nearest level pos link)]
             (-> state (assoc :link found) (dissoc :search))
@@ -201,13 +206,13 @@
     {:pos pos :mana (rules/mana (.data e)) :room (rules/room (.kind e) (.data e))}))
 
 (defn- sense [^Level level pos kind state]
-  (let [{:keys [reach]} (rules/kinds kind)]
+  (let [{:keys [reach role]} (rules/kinds kind)]
     (cond-> {:now (.getGameTime level) :roll (.nextDouble (.getRandom level))}
       (:link state)                                        (assoc :link (store-at level (:link state)))
       (and (= kind :emberbell) (rules/hungry? state))      (assoc :fuel (fuel level pos reach))
-      (and (= kind :sporecaster) (rules/loaded? state))    (assoc :target (some->> (landing level pos (rules/aim state))
+      (and (= role :spreader) (rules/loaded? kind state))  (assoc :target (some->> (landing level pos (rules/aim state))
                                                                                    (store-at level)))
-      (= kind :stillpool)                                  (assoc :items (items-in level pos)
+      (= role :pool)                                       (assoc :items (items-in level pos)
                                                                   :under (block-id level (update pos 1 dec)))
       (= kind :supperbell)                                 (assoc :food (food level pos reach))
       (= kind :hearthbell)                                 (assoc :furnaces (furnaces level pos reach))
@@ -245,11 +250,12 @@
 (defn show-path
   "Lights up the line a burst would take: bright if it would land, red if it would not."
   [level pos]
-  (let [dir   (rules/aim (.data (living-at level pos)))
+  (let [kind  (kind-at level pos)
+        dir   (rules/aim (.data (living-at level pos)))
         lands (landing level pos dir)
         hue   (if lands (color :sporecaster) 0xFF5A4A)]
     (loop [age 0]
-      (when (= :flying (first (travel level pos dir age)))
+      (when (= :flying (first (travel level kind pos dir age)))
         (when (zero? (mod age 3))
           (let [p (mapv + pos (rules/burst-offset dir age))] (wisps level p p hue 1)))
         (recur (inc age))))
@@ -387,7 +393,7 @@
 (defn- shimmer
   "Client side: motes drift up off a pool, more of them the fuller it is."
   [^Level level pos ^LivingBlockEntity self]
-  (let [full (rules/fullness :stillpool (.data self))]
+  (let [full (rules/fullness (.kind self) (.data self))]
     (when (and (pos? full) (< (rand) (+ 0.06 (* 0.2 full))))
       (let [[x y z] (surface pos full)
             spread  #(* 0.6 (- (rand) 0.5))]
@@ -408,7 +414,7 @@
   [^Level level pos ^LivingBlockEntity self]
   (when-let [{:keys [dir born]} (:shot (.data self))]
     (let [age (- (.getGameTime level) (long born))]
-      (when (< -1 age (long rules/burst-lifetime))
+      (when (< -1 age (rules/burst-lifetime (.kind self)))
         (let [[x y z] (mapv + pos (rules/burst-offset dir age))
               drift   #(* 0.5 (- (rand) 0.5))]
           (.addParticle level (wisp-of (color :sporecaster)) (double x) (double y) (double z)
@@ -420,19 +426,20 @@
   "Follows this caster's burst for one tick, and gives its mana to whatever it reaches."
   [^ServerLevel level pos ^LivingBlockEntity self]
   (when-let [{:keys [dir born]} (:shot (.data self))]
-    (let [age  (- (.getGameTime level) (long born))
+    (let [kind (.kind self)
+          age  (- (.getGameTime level) (long born))
           hue  (color :sporecaster)
           end! #(.setData self (dissoc (.data self) :shot) true)]
-      (if-not (<= 0 age (long rules/burst-lifetime))
+      (if-not (<= 0 age (rules/burst-lifetime kind))
         ;; Only possible if nobody was near enough to keep the garden running, or the world's clock was set back.
         ;; Take the mana back.
-        (do (end!) (change-mana! level pos #(+ (long %) (long (:load rules/burst)))))
-        (let [[outcome where] (travel level pos dir age)]
+        (do (end!) (change-mana! level pos #(+ (long %) (rules/burst-load kind))))
+        (let [[outcome where] (travel level kind pos dir age)]
           (case outcome
             :flying   nil
-            :landed   (let [full (change-mana! level where #(+ (long %) (rules/burst-mana age)))]
+            :landed   (let [full (change-mana! level where #(+ (long %) (rules/burst-mana kind age)))]
                         (end!)
-                        (splash level (if (= :stillpool (kind-at level where)) (surface where full) (middle where)) hue 9 0.8)
+                        (splash level (if (= :pool (role-at level where)) (surface where full) (middle where)) hue 9 0.8)
                         (sound! level where SoundEvents/AMETHYST_BLOCK_CHIME 0.6 0.9))
             :splashed (do (end!) (splash level where hue 9 0.8))
             :faded    (do (end!) (splash level where hue 2 0.4))
@@ -448,7 +455,7 @@
         state           (linked level pos before (get-in rules/kinds [kind :link]))
         [state effects] (rules/step kind state (sense level pos kind state))
         burning?        #(pos? (long (:burn % 0)))]
-    (.setData self state (or (= kind :stillpool)
+    (.setData self state (or (= :pool (rules/role kind))
                              (not= (:shot before) (:shot state))
                              (not= (burning? before) (burning? state))))
     (run! #(perform! level kind pos %) effects)))
@@ -457,13 +464,13 @@
   (let [kind (.kind self)
         pos  (pos-> block-pos)]
     (if (.isClientSide level)
-      (case kind
-        :stillpool   (shimmer level pos self)
-        :emberbell   (embers level pos self)
-        :sporecaster (trail level pos self)
+      (case (rules/role kind)
+        :pool      (shimmer level pos self)
+        :generator (embers level pos self)
+        :spreader  (trail level pos self)
         nil)
       (do
-        (when (= kind :sporecaster) (fly! level pos self))
+        (when (= :spreader (rules/role kind)) (fly! level pos self))
         (when (due? level block-pos) (live! level pos kind self))))))
 
 ;; --- hands ----------------------------------------------------------------
@@ -487,6 +494,45 @@
   "A new caster faces the way its planter does, level with the ground."
   [^Level level ^BlockPos block-pos ^LivingEntity planter]
   (let [self (living-at level (pos-> block-pos))]
-    (when (and planter (= :sporecaster (some-> self .kind)))
+    (when (and planter (= :spreader (some-> self .kind rules/role)))
       (let [yaw (Math/toRadians (.getYRot planter))]
         (.setData self (assoc (.data self) :aim [(- (Math/sin yaw)) 0.0 (Math/cos yaw)]) true)))))
+
+;; --- copper ---------------------------------------------------------------
+
+(defn- turn!
+  "Changes a copper block's age or wax. It never holds more than it now can."
+  [^Level level ^BlockPos block-pos ^BlockState state]
+  (.setBlockAndUpdate level block-pos state)
+  (change-mana! level (pos-> block-pos) identity))
+
+(defn green!
+  "Now and then copper greens a little, unless waxed. Never with a burst in the air, whose worth would change."
+  [^BlockState state ^ServerLevel level ^BlockPos block-pos]
+  (let [pos (pos-> block-pos)]
+    (when (and (< (rand) (double rules/green-odds)) (nil? (some-> (living-at level pos) .data :shot)))
+      (turn! level block-pos (.setValue state CopperBlock/GREEN (int (inc (int (.getValue state CopperBlock/GREEN))))))
+      (splash level (middle pos) 0x6FC2A0 4 0.8))))
+
+(defn- tend
+  "What an item does to copper, as in vanilla: [new state, sound, particles], or nil."
+  [^ItemStack stack ^BlockState state]
+  (let [green (int (.getValue state CopperBlock/GREEN))
+        waxed (.getValue state CopperBlock/WAXED)]
+    (cond
+      (.is stack Items/HONEYCOMB) (when-not waxed
+                                    [(.setValue state CopperBlock/WAXED true) SoundEvents/HONEYCOMB_WAX_ON LevelEvent/PARTICLES_WAX_ON])
+      (.is stack ItemTags/AXES)   (cond
+                                    waxed        [(.setValue state CopperBlock/WAXED false) SoundEvents/AXE_WAX_OFF LevelEvent/PARTICLES_WAX_OFF]
+                                    (pos? green) [(.setValue state CopperBlock/GREEN (int (dec green))) SoundEvents/AXE_SCRAPE LevelEvent/PARTICLES_SCRAPE]))))
+
+(defn touch-copper
+  "Honeycomb keeps copper as it is. An axe takes off first the wax and then the green."
+  [^ItemStack stack state ^Level level ^BlockPos block-pos ^Player player hand]
+  (when-let [[next sound particles] (tend stack state)]
+    (when-not (.isClientSide level)
+      (turn! level block-pos next)
+      (sound! level (pos-> block-pos) (.value ^Holder sound) 1.0 1.0)
+      (.levelEvent level nil (int particles) block-pos (int 0))
+      (if (.is stack Items/HONEYCOMB) (.consume stack 1 player) (.hurtAndBreak stack 1 player ^InteractionHand hand)))
+    InteractionResult/SUCCESS))

@@ -1,5 +1,7 @@
 {
 	"values": [
-		"gloamroot:sporecaster"
+		"gloamroot:sporecaster",
+		"gloamroot:copper_sporecaster",
+		"gloamroot:greyroot"
 	]
 }

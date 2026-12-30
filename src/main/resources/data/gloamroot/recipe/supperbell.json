@@ -1,7 +1,7 @@
 {
 	"type": "minecraft:crafting_shapeless",
 	"ingredients": [
-		"minecraft:dandelion",
+		"gloamroot:mawroot",
 		"minecraft:bowl",
 		"gloamroot:dewsteel_ingot"
 	],

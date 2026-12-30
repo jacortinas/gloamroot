@@ -28,14 +28,14 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Every Gloamroot block. What it does is decided in Clojure by {@link #kind}. */
+/** Every Gloamroot block. What it does is decided in Clojure by {@link #kindOf}. */
 public class LivingBlock extends BaseEntityBlock {
 	private static final IFn PLACED = Clj.fn("gloamroot.world", "placed");
 
 	/** Which way it looks. Only blocks with a front, such as the Supperbell, draw it. */
 	public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
 
-	public final Object kind;
+	private final Object kind;
 	private final VoxelShape shape;
 	private final boolean rooted;
 
@@ -45,6 +45,10 @@ public class LivingBlock extends BaseEntityBlock {
 		this.shape = shape;
 		this.rooted = rooted;
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH));
+	}
+
+	public Object kindOf(BlockState state) {
+		return kind;
 	}
 
 	@Override

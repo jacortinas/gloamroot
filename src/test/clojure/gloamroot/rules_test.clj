@@ -48,12 +48,37 @@
            (first (rules/step :sporecaster ready {:target {:pos [0 0 5] :room 10} :now 50}))))))
 
 (deftest a-burst-fades-with-distance
-  (is (= [160 160 156 80 0 0] (map rules/burst-mana [0 59 60 79 99 500])))
-  (is (= 99 rules/burst-lifetime))
+  (is (= [160 160 156 80 0 0] (map #(rules/burst-mana :sporecaster %) [0 59 60 79 99 500])))
+  (is (= 99 (rules/burst-lifetime :sporecaster)))
   (testing "full strength for about 12 blocks, gone by about 20"
     (let [far #(- (nth (rules/burst-offset [0 0 1] %) 2) 0.5)]
       (is (< 12 (far 59) 13))
       (is (< 20 (far 99) 21)))))
+
+(def far "How far a burst gets by that age, in blocks." #(- (nth (rules/burst-offset [0 0 1] %) 2) 0.5))
+(def ages (range 4))
+
+(deftest copper-is-the-weak-one
+  (testing "a copper caster gets better with age"
+    (let [casters (map #(rules/aged :copper_sporecaster %) ages)]
+      (is (= [40 50 65 80] (map rules/burst-load casters)))
+      (is (= [250 320 400 500] (map #(get-in rules/kinds [% :cap]) casters)) "up to half of gold's 1000")
+      (doseq [kind casters]
+        (is (= (rules/burst-load kind) (rules/burst-mana kind 29)) "full strength for six blocks")
+        (is (< 6 (far 29) 7))
+        (is (< 9 (far (rules/burst-lifetime kind)) 12) "and gone by about eleven"))))
+  (testing "no copper basin can ever pay for Dewsteel or a Dewpearl, so a Stillpool is still needed"
+    (doseq [kind (map #(rules/aged :copper_basin %) ages), item (keys infusions/plain)]
+      (is (= [[:refuse 1]] (second (rules/step kind {:mana (get-in rules/kinds [kind :cap])} {:items [{:id 1 :item item :count 1}]}))))))
+  (testing "a copper caster fires as a gold one does"
+    (is (= [{:mana 5 :shot {:dir [0.0 0.0 -1.0] :born 9}} [[:fire]]]
+           (rules/step :copper_sporecaster {:mana 45} {:target {:room 1} :now 9})))
+    (is (= [] (second (rules/step :copper_sporecaster_3 {:mana 79} {:target {:room 1} :now 9}))))))
+
+(deftest rain-is-not-too-kind
+  (is (= 20 (->> (iterate (fn [[state]] (rules/step :rainbell state {:crops [[2 0 2]] :link (assoc link :mana 9999) :roll 0.0})) [{} []])
+                 (take 121) (mapcat second) (filter #(= :rain (first %))) count))
+      "twenty growths a minute, 120 beats"))
 
 (deftest a-direction-has-length-one
   (let [d (rules/direction [1 2 3] [4 6 3])]
@@ -165,7 +190,7 @@
        :total (+ pool spent (rules/mana bell) (rules/mana caster) (rules/mana rain) (if (:shot caster) 160 0))}
       (let [born       (get-in caster [:shot :born])
             landed?    (and born (>= (- now born) flight))
-            pool       (if landed? (+ pool (rules/burst-mana flight)) pool)
+            pool       (if landed? (+ pool (rules/burst-mana :sporecaster flight)) pool)
             caster     (if landed? (dissoc caster :shot) caster)
             [bell a]   (rules/step :emberbell bell {:fuel (if (pos? coal-left) [coal] [])
                                                     :link {:pos [0 0 0] :room (rules/room :sporecaster caster)}})

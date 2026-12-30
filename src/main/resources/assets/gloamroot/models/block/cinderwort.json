@@ -1,0 +1,10 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/cinderwort", "cinderwort": "gloamroot:block/cinderwort", "cinderwort_heart": "gloamroot:block/cinderwort_heart", "cinderwort_head": "gloamroot:block/cinderwort_head"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#cinderwort", "uv": [16, 0, 0, 16]}, "south": {"texture": "#cinderwort", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#cinderwort", "uv": [16, 0, 0, 16]}, "south": {"texture": "#cinderwort", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [5.5, 9, 5.5], "to": [10.5, 14, 10.5], "faces": {"up": {"texture": "#cinderwort_heart", "uv": [0, 0, 5, 5]}, "south": {"texture": "#cinderwort_head", "uv": [0, 0, 5, 5]}, "north": {"texture": "#cinderwort_head", "uv": [0, 0, 5, 5]}, "east": {"texture": "#cinderwort_head", "uv": [0, 0, 5, 5]}, "west": {"texture": "#cinderwort_head", "uv": [0, 0, 5, 5]}}, "light_emission": 10}
+	]
+}

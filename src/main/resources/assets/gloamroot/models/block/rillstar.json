@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/rillstar", "rillstar": "gloamroot:block/rillstar", "rillstar_star": "gloamroot:block/rillstar_star"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#rillstar", "uv": [16, 0, 0, 16]}, "south": {"texture": "#rillstar", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#rillstar", "uv": [16, 0, 0, 16]}, "south": {"texture": "#rillstar", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [5.481, 10.992, 10.694], "to": [12.481, 17.992, 10.694], "rotation": {"origin": [8.981, 10.992, 10.694], "x": 55, "y": 200, "z": 0}, "faces": {"north": {"texture": "#rillstar_star", "uv": [7, 0, 0, 7]}, "south": {"texture": "#rillstar_star", "uv": [0, 0, 7, 7]}}, "light_emission": 6, "shade_direction_override": "up"},
+		{"from": [-0.023, 8.55, 7.254], "to": [6.977, 15.55, 7.254], "rotation": {"origin": [3.477, 8.55, 7.254], "x": 50, "y": 140, "z": 0}, "faces": {"north": {"texture": "#rillstar_star", "uv": [7, 0, 0, 7]}, "south": {"texture": "#rillstar_star", "uv": [0, 0, 7, 7]}}, "light_emission": 6, "shade_direction_override": "up"},
+		{"from": [10.296, 5.75, 13.138], "to": [17.296, 12.75, 13.138], "rotation": {"origin": [13.796, 5.75, 13.138], "x": 50, "y": 235, "z": 0}, "faces": {"north": {"texture": "#rillstar_star", "uv": [7, 0, 0, 7]}, "south": {"texture": "#rillstar_star", "uv": [0, 0, 7, 7]}}, "light_emission": 6, "shade_direction_override": "up"}
+	]
+}

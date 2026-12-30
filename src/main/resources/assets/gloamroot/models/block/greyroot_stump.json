@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {"particle": "gloamroot:block/greyroot_top", "greyroot_top": "gloamroot:block/greyroot_top", "greyroot_cut": "gloamroot:block/greyroot_cut", "greyroot_thick": "gloamroot:block/greyroot_thick"},
+	"elements": [
+		{"from": [5, 6, 12.5], "to": [11, 12, 16.0], "faces": {"up": {"texture": "#greyroot_top", "uv": [0, 0, 6, 3.5]}, "down": {"texture": "#greyroot_top", "uv": [0, 0, 6, 3.5]}, "north": {"texture": "#greyroot_cut", "uv": [0, 0, 6, 6]}, "east": {"texture": "#greyroot_thick", "uv": [0, 0, 3.5, 6]}, "west": {"texture": "#greyroot_thick", "uv": [0, 0, 3.5, 6]}}, "rotation": {"origin": [8, 8, 16], "x": 8, "y": 0, "z": 0}, "light_emission": 6}
+	]
+}

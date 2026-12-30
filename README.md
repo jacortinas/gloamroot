@@ -12,8 +12,35 @@ Botania's core loop is the base: burn something, shoot the mana, spend it. The c
 | **Supperbell** | Eats dropped food within 1 block. A meal is worth its hunger points squared x 70 mana: bread 1,750, steak 4,480. Feeds a Sporecaster within 6 blocks. |
 | **Sporecaster** | Holds 1,000 mana and fires it in bursts of 160 where it is aimed. It fires only if the burst would land on a pool, or another Sporecaster, with room. |
 | **Stillpool** | Holds 10,000 mana. The surface shows how full it is. |
-| **Rainbell** | Draws from a pool within 10 blocks and rains on crops within 4, 40 mana per growth stage. |
+| **Copper Sporecaster**, **Copper Basin** | Weak versions made of copper. See below. |
+| **Rainbell** | Draws from a pool within 10 blocks and rains on crops within 4: 40 mana per growth stage, up to 20 stages a minute. |
 | **Hearthbell** | Draws from a pool within 10 blocks and runs furnaces, smokers and blast furnaces within 5, with no fuel and half as fast again. About 200 mana per item in a furnace. |
+
+**Starting out:** the first recipes need wild plants, so a garden begins with a walk.
+
+| Plant | Where it grows | What it is for |
+|---|---|---|
+| **Duskwort** | Forests and plains | Both Sporecasters, Dowsing Twig |
+| **Cinderwort** | Savannas, meadows, windswept hills | Emberbell |
+| **Rillstar** | Beside water, nearly anywhere | Rainbell |
+| **Mawroot** | Dark forests, pale gardens, jungles | Supperbell |
+| **Ashlily** | Deserts and badlands | Hearthbell |
+| **Greyroot** | Out of the side of a bank or cliff | Dowsing Twig |
+
+Bone meal on a wild flower has a one in five chance of bringing up another beside it. Left alone, they also spread
+slowly. Five of a kind close together is a crowd, and it stops there. Greyroot cannot be planted: it snaps off at a stump, which
+grows back in a few days if you leave it.
+
+**Copper** takes mana easily and leaks it, and carries more as it greens:
+
+| | Bright | Fully green | Gold or stone |
+|---|---|---|---|
+| Sporecaster holds | 250 | 500 | 1,000 |
+| Burst | 40 | 80 | 160 |
+| Full strength for | 6 blocks | 6 blocks | 12 blocks |
+| Pool holds | 2,000 | 2,600 | 10,000 |
+
+Honeycomb stops the greening. An axe takes off the wax, then the green. No copper basin can hold enough for Dewsteel.
 
 **Feeding a Supperbell:** it likes variety. The same dish again is worth a half, then a third, and so on. Different
 dishes in a row are worth up to 1.8 times as much, and its burp rises in pitch as it gets happier. It eats a whole
@@ -43,7 +70,7 @@ The **Changestone** goes directly under the pool. It is crafted from both new ma
 **Aiming:** a Sporecaster faces the way you do when you plant it. To aim it, right-click it with the
 **Dowsing Twig**, then right-click the target. A line of lights shows the path: cyan if it lands, red if not.
 
-**Bursts** fly at 4 blocks a second. They keep full strength for 12 blocks and are gone by 20. Solid blocks stop them;
+**Bursts** fly at 4 blocks a second. A gold Sporecaster's keep full strength for 12 blocks and are gone by 20. Solid blocks stop them;
 leaves and plants do not. A caster has one burst in the air at a time, so a nearer pool fills faster. Breaking a
 caster loses its burst.
 
@@ -84,7 +111,7 @@ Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
 | `testRules` | The mana rules and the shape of the Allbough, without Minecraft: a few seconds |
 | `checkClojure` | Loads every namespace against the real game: typos, reflection |
 | `runGameTest` | The garden in a real server |
-| `runClientGameTest` | Plants and aims by hand in the real client, takes photos, reopens the world. Then visits the Allbough and times it |
+| `runClientGameTest` | Plants and aims by hand in the real client, takes photos, reopens the world. Then visits the Allbough and times it, and looks for wild plants in an ordinary world: `GLOAMROOT_SPOTS=20` searches 20 places, not 3 |
 | `runPackagedGarden` | The same, from the packaged jar |
 | `paint` | Redraws every texture, icon and block model from `art/paint.clj` |
 | `build` | The jar, in `build/libs` |
@@ -96,6 +123,7 @@ Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
 - `infusions.clj`: what pools turn things into
 - `world.clj`: senses the level, flies the bursts and carries out effects
 - `twig.clj`: the Dowsing Twig
+- `wild.clj`: how wild plants spread and grow back. Where they grow is data, in `data/gloamroot/worldgen`
 - `canopy.clj`, `allbough.clj`: the shape of the Allbough, and the place itself
 - `client/wisp.clj`, `client/render.clj`: how things move and glow
 - `client/sky.clj`, `client/skybox.clj`, `shaders/core/allbough_sky.*`: the Allbough's sky

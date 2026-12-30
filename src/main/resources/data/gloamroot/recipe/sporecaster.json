@@ -2,12 +2,12 @@
 	"type": "minecraft:crafting_shaped",
 	"key": {
 		"L": "#minecraft:logs",
-		"G": "minecraft:gold_ingot",
-		"D": "minecraft:glowstone_dust"
+		"M": "minecraft:gold_ingot",
+		"D": "gloamroot:duskwort"
 	},
 	"pattern": [
 		"LLL",
-		"GD ",
+		"MD ",
 		"LLL"
 	],
 	"result": {

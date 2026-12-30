@@ -1,0 +1,22 @@
+{
+	"type": "minecraft:block",
+	"pools": [
+		{
+			"condition": {
+				"type": "minecraft:match_block",
+				"blocks": "gloamroot:greyroot",
+				"state": {
+					"grown": "true"
+				}
+			},
+			"entries": [
+				{
+					"type": "minecraft:item",
+					"name": "gloamroot:greyroot"
+				}
+			],
+			"rolls": 1
+		}
+	],
+	"random_sequence": "gloamroot:blocks/greyroot"
+}

@@ -3,19 +3,27 @@
   (:require [gloamroot.infusions :as infusions]
             [gloamroot.registry :as registry]
             [gloamroot.rules :as rules]
+            [gloamroot.wild :as wild]
             [gloamroot.world :as world])
   (:import (java.util List)
            (net.minecraft.core BlockPos)
-           (net.minecraft.core.registries BuiltInRegistries)
+           (net.minecraft.core.component DataComponents)
+           (net.minecraft.core.registries BuiltInRegistries Registries)
            (net.minecraft.gametest.framework GameTestHelper)
            (net.minecraft.world.entity.item ItemEntity)
+           (net.minecraft.world InteractionHand)
            (net.minecraft.world.item Item ItemStack Items)
+           (net.minecraft.world.item.component BlockItemStateProperties)
            (net.minecraft.world.item.crafting CraftingInput Recipe RecipeHolder RecipeType)
-           (net.minecraft.resources Identifier)
+           (net.minecraft.resources Identifier ResourceKey)
+           (net.minecraft.world.level GameType)
+           (net.minecraft.world.level.biome Biome)
            (net.minecraft.world.level.block AbstractFurnaceBlock Block Blocks CropBlock)
            (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity BlockEntity)
+           (net.minecraft.world.level.block.state BlockState)
+           (net.minecraft.world.level.levelgen.placement PlacedFeature)
            (net.minecraft.world.phys AABB)
-           (gloamroot.shell LivingBlockEntity)))
+           (gloamroot.shell CopperBlock Greyroot LivingBlockEntity)))
 
 (set! *warn-on-reflection* true)
 
@@ -312,12 +320,14 @@
 (def grids
   "What goes in the crafting table, row by row, for each thing we make."
   {"stillpool"    [3 2 '[mossy_cobblestone _ mossy_cobblestone mossy_cobblestone mossy_cobblestone mossy_cobblestone]]
-   "emberbell"    [3 1 '[allium charcoal glowstone_dust]]
-   "rainbell"     [3 1 '[cornflower water_bucket glowstone_dust]]
-   "supperbell"   [3 1 '[dandelion bowl gloamroot:dewsteel_ingot]]
-   "hearthbell"   [3 1 '[poppy furnace gloamroot:dewsteel_ingot]]
-   "sporecaster"  [3 3 '[oak_log oak_log oak_log gold_ingot glowstone_dust _ birch_log oak_log oak_log]]
-   "dowsing_twig" [2 2 '[_ glowstone_dust stick _]]
+   "emberbell"    [2 1 '[gloamroot:cinderwort charcoal]]
+   "rainbell"     [2 1 '[gloamroot:rillstar water_bucket]]
+   "supperbell"   [3 1 '[gloamroot:mawroot bowl gloamroot:dewsteel_ingot]]
+   "hearthbell"   [3 1 '[gloamroot:ashlily furnace gloamroot:dewsteel_ingot]]
+   "sporecaster"  [3 3 '[oak_log oak_log oak_log gold_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
+   "copper_sporecaster" [3 3 '[oak_log oak_log oak_log copper_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
+   "copper_basin" [3 2 '[copper_ingot _ copper_ingot copper_ingot copper_ingot copper_ingot]]
+   "dowsing_twig" [2 2 '[_ gloamroot:duskwort gloamroot:greyroot _]]
    "changestone"  [3 3 '[mossy_cobblestone gloamroot:dewsteel_ingot mossy_cobblestone gold_ingot gloamroot:dewpearl gold_ingot
                          mossy_cobblestone gloamroot:dewsteel_ingot mossy_cobblestone]]})
 
@@ -334,13 +344,174 @@
 
 (defn blocks-drop-themselves [^GameTestHelper h]
   (ground! h)
-  (let [paths ["stillpool" "emberbell" "rainbell" "sporecaster" "changestone" "supperbell" "hearthbell"]
+  (let [paths ["stillpool" "emberbell" "rainbell" "sporecaster" "changestone" "supperbell" "hearthbell" "copper_sporecaster" "copper_basin"]
         spots (map #(at (* 3 (mod % 3)) 1 (* 3 (quot % 3))) (range))]
     (doseq [[path ^BlockPos pos] (map vector paths spots)]
       (.setBlock h pos ^Block (.getValue BuiltInRegistries/BLOCK (registry/id path)))
       (.destroyBlock (.getLevel h) (.absolutePos h pos) true))
     (doseq [[path pos] (map vector paths spots)]
       (.assertTrue h (= {(str "gloamroot:" path) 1} (lying h pos)) (str path " should drop itself, found " (lying h pos))))
+    (.succeed h)))
+
+;; --- the wild -------------------------------------------------------------
+
+(defn- plain ^Block [path] (@registry/plain path))
+(defn- greyroot ^Block [] (.getValue BuiltInRegistries/BLOCK (registry/id "greyroot")))
+
+(defn- block-at [^GameTestHelper h ^BlockPos pos] (.getBlock (.getBlockState h pos)))
+
+(defn- lawn! "Grass to stand on, eight by eight." [^GameTestHelper h]
+  (doseq [x (range 8) z (range 8)] (.setBlock h (at x 0 z) Blocks/GRASS_BLOCK)))
+
+(defn- how-many [^GameTestHelper h block]
+  (count (for [x (range -2 10) y (range 0 4) z (range -2 10) :when (identical? block (block-at h (at x y z)))] 1)))
+
+(defn- use-item!
+  "What a player does with something in hand. Returns what is left in it."
+  ^ItemStack [^GameTestHelper h ^BlockPos pos ^ItemStack stack]
+  (let [player (.makeMockPlayer h GameType/SURVIVAL)]
+    (.setItemInHand player InteractionHand/MAIN_HAND stack)
+    (.useBlock h pos player)
+    (.getItemInHand player InteractionHand/MAIN_HAND)))
+
+(defn flowers-know-their-soil [^GameTestHelper h]
+  (doseq [[path {:keys [dry?]}] wild/flowers
+          [^Block ground ok?] [[Blocks/GRASS_BLOCK true] [Blocks/SAND (boolean dry?)] [Blocks/TERRACOTTA (boolean dry?)] [Blocks/STONE false]]]
+    (.setBlock h (at 3 0 3) ground)
+    (.assertTrue h (= ok? (.canSurvive (.defaultBlockState (plain path)) (.getLevel h) (.absolutePos h (at 3 1 3))))
+                 (str path " on " ground " should be " ok?)))
+  (.succeed h))
+
+(defn bone-meal-now-and-then
+  "One in five brings up a flower, and it stops when there are five."
+  [^GameTestHelper h]
+  (let [flower (plain "duskwort") pos (at 4 1 4)]
+    (lawn! h)
+    (.setBlock h pos flower)
+    (let [left (reduce (fn [stack _] (use-item! h pos stack)) (ItemStack. Items/BONE_MEAL 64) (range 400))
+          used (- 64 (.getCount ^ItemStack left))
+          grew (how-many h flower)]
+      (println "gloamroot: from one flower to" grew "took" used "bone meal")
+      (.assertTrue h (boolean (<= 3 used 64)) (str "four new flowers should take about twenty, took " used))
+      (.assertTrue h (boolean (<= 2 grew (long wild/crowd))) (str "five make a crowd, found " grew))
+      (when (= grew wild/crowd)
+        (.assertTrue h (= (.getCount ^ItemStack left) (.getCount (use-item! h pos ^ItemStack left))) "a crowded flower should not use it up"))
+      (.succeed h))))
+
+(defn flowers-spread-and-stop [^GameTestHelper h]
+  (let [flower (plain "ashlily") pos (at 4 1 4) level (.getLevel h)]
+    (doseq [x (range 8) z (range 8)] (.setBlock h (at x 0 z) Blocks/SAND) (.setBlock h (at x -1 z) Blocks/STONE))
+    (.setBlock h pos flower)
+    (let [^BlockPos there (.absolutePos h pos)
+          tick! (fn [] (.randomTick (.getBlockState level there) level there (.getRandom level)))]
+      (dotimes [_ 2000] (tick!))
+      (.assertTrue h (= wild/crowd (how-many h flower)) (str "left alone it should become five, found " (how-many h flower)))
+      (.succeed h))))
+
+(defn greyroot-grows-back [^GameTestHelper h]
+  (let [hill (at 3 2 4) pos (at 3 2 3) level (.getLevel h)
+        ^BlockPos there (.absolutePos h pos)
+        player (.makeMockServerPlayerInLevel h)
+        state  (.defaultBlockState (greyroot))
+        grown? #(let [s (.getBlockState h pos)] (and (identical? (greyroot) (.getBlock s)) (.getValue s Greyroot/GROWN)))]
+    (.setBlock h hill Blocks/STONE)
+    (.setBlock h pos state)
+    (.setGameMode player GameType/SURVIVAL)
+    (.destroyBlock (.-gameMode player) there)
+    (.assertTrue h (= {"gloamroot:greyroot" 1} (lying h pos)) (str "snapping it off should give one, found " (lying h pos)))
+    (.assertTrue h (boolean (and (identical? (greyroot) (block-at h pos)) (not (grown?)))) "and leave a stump")
+    (let [progress #(.getDestroyProgress (.getBlockState level there) player level there)]
+      (.assertTrue h (< (double (progress)) 0.01) "which is stubborn"))
+    (dotimes [_ 2000] (let [s (.getBlockState level there)] (when (.isRandomlyTicking s) (.randomTick s level there (.getRandom level)))))
+    (.assertTrue h (boolean (grown?)) "and grows again")
+    (.setBlock h pos ^BlockState (.setValue state Greyroot/GROWN false))
+    (.destroyBlock (.-gameMode player) there)
+    (.assertTrue h (= Blocks/AIR (block-at h pos)) "a broken stump is gone")
+    (.assertTrue h (= {"gloamroot:greyroot" 1} (lying h pos)) "and gives nothing")
+    (.setBlock h pos state)
+    (.setBlock h hill Blocks/AIR)
+    (.assertTrue h (= Blocks/AIR (block-at h pos)) "nor does it hang in the air")
+    (.discard player)
+    (.succeed h)))
+
+(defn wild-things-are-told-where-to-grow [^GameTestHelper h]
+  (let [biomes (.lookupOrThrow (.registryAccess (.getLevel h)) Registries/BIOME)
+        placed (.lookupOrThrow (.registryAccess (.getLevel h)) Registries/PLACED_FEATURE)
+        grows? (fn [biome path]
+                 (.hasFeature (.getGenerationSettings ^Biome (.getValueOrThrow biomes (ResourceKey/create Registries/BIOME (Identifier/parse biome))))
+                              ^PlacedFeature (.getValueOrThrow placed (ResourceKey/create Registries/PLACED_FEATURE (registry/id path)))))]
+    (doseq [[biome expected] {"plains"        #{"duskwort" "rillstar" "greyroot"}
+                              "meadow"        #{"cinderwort" "rillstar" "greyroot"}
+                              "desert"        #{"ashlily" "rillstar" "greyroot"}
+                              "dark_forest"   #{"duskwort" "mawroot" "rillstar" "greyroot"}
+                              "nether_wastes" #{} "the_end" #{} "gloamroot:greenwood" #{}}]
+      (.assertTrue h (= expected (set (filter #(grows? biome %) (cons "greyroot" (keys wild/flowers))))) (str "in the " biome)))
+    (.succeed h)))
+
+;; --- copper ---------------------------------------------------------------
+
+(defn- copper-state ^BlockState [kind green waxed]
+  (let [^BlockState bright (.defaultBlockState ^Block (@registry/blocks kind))
+        ^BlockState aged   (.setValue bright CopperBlock/GREEN (int green))]
+    (.setValue aged CopperBlock/WAXED waxed)))
+
+(defn copper-makes-a-weak-garden [^GameTestHelper h]
+  (let [bell (at 1 1 1) caster (at 2 1 3) basin (at 6 1 6)]
+    (ground! h)
+    (put! h basin :copper_basin)
+    (put! h caster :copper_sporecaster)
+    (let [[x y z] (real h basin)] (world/aim-at! (.getLevel h) (real h caster) [(+ x 0.5) (+ y 0.3) (+ z 0.5)]))
+    (put! h bell :emberbell)
+    (drop! h (at 1 1 2) Items/OAK_PLANKS 1)
+    (until h "a plank's 225 mana should end as five bursts of 40 and 25 left over"
+           #(and (= 200 (mana h basin)) (= 25 (mana h caster)) (zero? (mana h bell))))))
+
+(defn copper-cannot-make-dewsteel [^GameTestHelper h]
+  (let [basin (at 3 1 3)]
+    (ground! h)
+    (.setBlock h basin (copper-state :copper_basin 3 false))
+    (.setData (living h basin) {:mana 2600} true)
+    (drop! h (at 3 2 3) Items/IRON_INGOT 1)
+    (.runAfterDelay h 60 (fn []
+                           (.assertTrue h (= {"minecraft:iron_ingot" 1} (lying h basin)) "even the oldest full basin should fall short")
+                           (.assertTrue h (= 2600 (mana h basin)) "and lose nothing")
+                           (.succeed h)))))
+
+(defn copper-greens-and-is-kept [^GameTestHelper h]
+  (let [pos (at 3 1 3) level (.getLevel h) ^BlockPos there (.absolutePos h pos)
+        look  (fn [] (let [s (.getBlockState h pos)] [(.getValue s CopperBlock/GREEN) (.getValue s CopperBlock/WAXED)]))
+        ages! (fn [] (dotimes [_ 3000] (let [s (.getBlockState level there)] (when (.isRandomlyTicking s) (.randomTick s level there (.getRandom level))))))
+        axe   (ItemStack. Items/IRON_AXE)]
+    (ground! h)
+    (put! h pos :copper_basin)
+    (.setData (living h pos) {:mana 2000} true)
+    (.assertTrue h (= 1 (.getCount (use-item! h pos (ItemStack. Items/HONEYCOMB 2)))) "wax should use one honeycomb")
+    (ages!)
+    (.assertTrue h (= [0 true] (look)) "waxed copper should stay bright")
+    (use-item! h pos axe)
+    (.assertTrue h (= [0 false] (look)) "an axe should take the wax off")
+    (ages!)
+    (.assertTrue h (= [3 false] (look)) "and then it should green")
+    (.assertTrue h (= [:copper_basin_3 2000] [(.kind (living h pos)) (mana h pos)]) "keeping its mana")
+    (.setData (living h pos) {:mana 2600} true)
+    (use-item! h pos axe)
+    (.assertTrue h (= [[2 false] 2400] [(look) (mana h pos)]) "scraped, it holds less")
+    (.assertTrue h (= 2 (.getDamageValue axe)) "and the axe wears")
+    (.succeed h)))
+
+(defn copper-keeps-its-age-in-the-hand [^GameTestHelper h]
+  (ground! h)
+  (let [level (.getLevel h)
+        fresh (ItemStack. (named "gloamroot:copper_basin"))
+        falls (fn [^BlockPos pos green waxed]
+                (.setBlock h pos (copper-state :copper_basin green waxed))
+                (.destroyBlock level (.absolutePos h pos) true)
+                (.getItem ^ItemEntity (first (.getEntitiesOfClass level ItemEntity (.inflate (AABB. (.absolutePos h pos)) 0.6)))))]
+    (.assertTrue h (ItemStack/isSameItemSameComponents fresh (falls (at 1 1 1) 0 false)) "a bright one should stack with a new one")
+    (let [^ItemStack old (falls (at 5 1 5) 2 true)]
+      (.assertTrue h (= (copper-state :copper_basin 2 true)
+                        (.apply ^BlockItemStateProperties (.get old DataComponents/BLOCK_STATE) (copper-state :copper_basin 0 false)))
+                   "an old one should be planted as it was"))
     (.succeed h)))
 
 (defn memory-survives-saving [^GameTestHelper h]

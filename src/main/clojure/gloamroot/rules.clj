@@ -9,18 +9,18 @@
   "Ticks between two steps of the same plant."
   10)
 
-(def kinds
+(def ^:private plants
   {:emberbell   {:role     :generator
                  :cap      300
                  :reach    3          ; how far it looks for dropped fuel
-                 :link     {:to :sporecaster :within 6}
+                 :link     {:to :spreader :within 6}
                  :max-burn 32000      ; furnace ticks; anything longer is cut to this
                  :rest     4          ; beats between two pieces of fuel
                  :color    0xFFB454}
    :supperbell  {:role   :generator
                  :cap    18144        ; the best meal there is
                  :reach  1
-                 :link   {:to :sporecaster :within 6}
+                 :link   {:to :spreader :within 6}
                  :filled 12           ; hunger points; richer food counts as this
                  :worth  70           ; mana per hunger point squared
                  ;; By how many different dishes came in a row. A repeat is worth 1/2, then 1/3...
@@ -28,6 +28,9 @@
                  :color  0xD8DC3A}
    :sporecaster {:role  :spreader
                  :cap   1000
+                 :burst {:load   160    ; mana it leaves with
+                         :steady 59     ; ticks before it starts to fade
+                         :fade   4}     ; mana lost per tick after that
                  :color 0x5CE0D8}
    :stillpool   {:role  :pool
                  :cap   10000
@@ -36,18 +39,47 @@
    :rainbell    {:role  :consumer
                  :cap   120
                  :reach 4
-                 :link  {:to :stillpool :within 10}
+                 :link  {:to :pool :within 10}
                  :take  30
                  :cost  40            ; mana for one crop to grow one stage
-                 :rest  3
+                 :rest  6             ; beats between two growths
                  :color 0x6FA8FF}
    :hearthbell  {:role   :consumer
                  :cap    300
                  :reach  5
-                 :link   {:to :stillpool :within 10}
+                 :link   {:to :pool :within 10}
                  :take   300
                  :refuel 151          ; mana to cook one thing's worth of ticks, over half of what it holds
                  :color  0xFF6A3C}})
+
+(def ^:private copper
+  "Copper takes mana easily and leaks it. It carries more as it greens: one entry for each age, bright first.
+  No copper pool may ever hold what Dewsteel costs, or nobody would need a Stillpool."
+  {:copper_sporecaster [{:cap 250 :burst {:load 40 :steady 29 :fade 2}}
+                        {:cap 320 :burst {:load 50 :steady 29 :fade 3}}
+                        {:cap 400 :burst {:load 65 :steady 29 :fade 3}}
+                        {:cap 500 :burst {:load 80 :steady 29 :fade 4}}]
+   :copper_basin       [{:cap 2000} {:cap 2200} {:cap 2400} {:cap 2600}]})
+
+(defn aged
+  "The kind a copper block has become at that age: 0 is bright, and still goes by its plain name."
+  [kind age]
+  (if (zero? (long age)) kind (keyword (str (name kind) "_" age))))
+
+(def kinds
+  "Everything there is. A copper block is another kind at each :age; the bright one lists them all as :ages."
+  (into plants
+        (for [[kind like] {:copper_sporecaster :sporecaster, :copper_basin :stillpool}
+              [age change] (map-indexed vector (copper kind))]
+          [(aged kind age)
+           (merge (plants like) change {:age age}
+                  (when (zero? (long age)) {:ages (mapv #(aged kind %) (range (count (copper kind))))}))])))
+
+(def green-odds
+  "How often copper greens by one age when Minecraft picks it at random, about once a minute: three days or so each."
+  1/50)
+
+(defn role [kind] (get-in kinds [kind :role]))
 
 (defn mana ^long [state] (:mana state 0))
 (defn room ^long [kind state] (- (long (get-in kinds [kind :cap])) (mana state)))
@@ -58,27 +90,30 @@
   (/ (double (mana state)) (double (get-in kinds [kind :cap]))))
 
 ;; --- bursts ---------------------------------------------------------------
-;; A burst is {:dir [x y z] :born tick}. Where it is and what it carries follow from its age.
+;; A burst is {:dir [x y z] :born tick}. Where it is and what it carries follow from its age and what fired it.
 
-(def burst
-  {:load   160    ; mana it leaves with
-   :speed  0.2    ; blocks per tick
-   :steady 59     ; ticks before it starts to fade
-   :fade   4      ; mana lost per tick after that
+(def flight
+  {:speed  0.2    ; blocks per tick
    :muzzle 0.87}) ; how far from the block's middle it starts: just clear of the corners
+
+(defn burst-load "What a burst leaves with." ^long [kind] (get-in kinds [kind :burst :load]))
 
 (defn burst-mana
   "What a burst still carries at that age. At zero it is gone."
-  ^long [^long age]
-  (let [{:keys [load steady fade]} burst]
+  ^long [kind ^long age]
+  (let [{:keys [load steady fade]} (get-in kinds [kind :burst])]
     (max 0 (- (long load) (* (long fade) (max 0 (- age (long steady))))))))
 
-(def burst-lifetime (first (drop-while #(pos? (burst-mana %)) (range))))
+(def ^:private lifetimes
+  (into {} (for [[kind {:keys [burst]}] kinds :when burst]
+             [kind (first (drop-while #(pos? (burst-mana kind %)) (range)))])))
+
+(defn burst-lifetime "Ticks until nothing is left of it." ^long [kind] (lifetimes kind))
 
 (defn burst-offset
   "Where a burst is at that age, measured from the corner of the block that fired it."
   [dir age]
-  (let [d (+ (double (:muzzle burst)) (* (double (:speed burst)) (double age)))]
+  (let [d (+ (double (:muzzle flight)) (* (double (:speed flight)) (double age)))]
     (mapv #(+ 0.5 (* d (double %))) dir)))
 
 (defn aim
@@ -105,9 +140,9 @@
   (and (idle? state) (pos? (room :emberbell state))))
 
 (defn loaded?
-  "Whether a Sporecaster could fire right now. It has one burst in the air at a time."
-  [state]
-  (and (nil? (:shot state)) (>= (mana state) (long (:load burst)))))
+  "Whether a caster could fire right now. It has one burst in the air at a time."
+  [kind state]
+  (and (nil? (:shot state)) (>= (mana state) (burst-load kind))))
 
 (defmulti step
   "senses: :now in ticks, :roll in [0,1), and depending on the plant
@@ -119,7 +154,8 @@
   :furnaces [{:pos :lit :cook :total :burn}], those with something to cook, their timers,
   and how long the heat to cook one thing lasts in them
   :items [{:id :item :count}], what lies in a pool, and :under, the block below it"
-  (fn [kind _state _senses] kind))
+  ;; What spreads or holds mana does so in one way, whatever it is made of. Each flower has its own.
+  (fn [kind _state _senses] (or (#{:spreader :pool} (role kind)) kind)))
 
 (defmethod step :default [_ state _] [state []])
 
@@ -197,15 +233,15 @@
                (into (map (fn [{:keys [id count]}] [:spoil id count])) (if meal (rest food) food))
                (into gifts))]))
 
-(defmethod step :sporecaster [_ state {:keys [target now]}]
-  (if (and (loaded? state) target (pos? (long (:room target))))
+(defmethod step :spreader [kind state {:keys [target now]}]
+  (if (and (loaded? kind state) target (pos? (long (:room target))))
     [(assoc state
-            :mana (- (mana state) (long (:load burst)))
+            :mana (- (mana state) (burst-load kind))
             :shot {:dir (aim state) :born now})
      [[:fire]]]
     [state []]))
 
-(defmethod step :stillpool [kind state {:keys [items under]}]
+(defmethod step :pool [kind state {:keys [items under]}]
   (let [offers (keep (fn [{:keys [id item count]}]
                        (when-let [{makes :makes price :mana} (infusion item under)]
                          {:id id :makes makes :price price

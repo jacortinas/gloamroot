@@ -69,16 +69,16 @@
   (swap! art assoc-in [:textures (str "block/" name)] [16 (fn [x y i] (if (and (< x w) (< y h)) (f x y i) 0)) frames])
   {:tex name :w w :h h})
 
-(defn pod! "The Sporecaster's sheet, from four square painters. render.clj draws the pod with it."
-  [ribs mouth moss lip]
-  (sheet! "block/sporecaster" 32
+(defn pod! "A caster's sheet, from four square painters. render.clj draws the pod with it."
+  [name ribs mouth moss lip]
+  (sheet! (str "block/" name) 32
           (fn [x y] ((if (< y 16) (if (< x 16) ribs mouth) (if (< x 16) moss lip)) (mod x 16) (mod y 16)))))
 
 ;; --- models ---------------------------------------------------------------
 
 (defn- face [{:keys [tex]} uv] {:texture (str "#" tex) :uv (mapv #(clamp 0.0 16.0 %) uv)})
 
-(defn- along "The point h further on, tilted from upright and turned about the middle." [[x y z] tilt spin h]
+(defn along "The point h further on, tilted from upright and turned about the middle." [[x y z] tilt spin h]
   (let [t (Math/toRadians tilt) s (Math/toRadians spin)]
     [(+ x (* h (Math/sin t) (Math/sin s))) (+ y (* h (Math/cos t))) (+ z (* h (Math/sin t) (Math/cos s)))]))
 

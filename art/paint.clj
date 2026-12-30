@@ -216,7 +216,7 @@
                       ".ddee.tcbb.eedd."
                       "...ddectbbedd..."
                       ".....daabbd.....")]
-    (pod!
+    (pod! "sporecaster"
           (fn [x y] (argb 255 (cond (#{3 12} y) (iron (if (zero? (mod (+ x 2) 5)) 3 2)) (#{4 13} y) (iron 0)
                                     (zero? (mod x 4)) (oak 0) :else (pal oak (+ 0.25 (* 0.7 (smooth 31 2 x (* 0.4 y))))))))
           (fn [x y] (let [d (Math/hypot (- x 7.5) (- y 7.5))] (argb 255 (cond (> d 7.4) (iron 1) (> d 6) (iron 2) (> d 4.6) (oak 0) (> d 3) 0x1E4A4C (> d 1.6) 0x3C9A98 :else 0xBDF0E8))))
@@ -344,6 +344,266 @@
                     (> r 5.4)                                (argb 255 0x1E3A44)
                     (< (Math/hypot (- x 5.0) (- y 5.0)) 1.2) (argb 255 0xF2FBFF)
                     :else                                    (argb 255 (pal [0xC4E8E4 0x8AD6D4 0x4A9EAC 0x2C6E86 0x2F4468] l x y)))))))
+
+;; The wild flowers. Smaller and plainer than what is made from them, and at most twelve faces, as many stand together.
+(let [green {\a 0x26301C \b 0x39482A \c 0x55683A \t 0x8E7D58 \d 0x33491F \e 0x4C6B2C \f 0x6C8C3E}]
+  ;; Duskwort: nodding hoods, each with a drop of light under it. 8 faces.
+  (let [colours (assoc green \p 0x2E2A40 \q 0x4A4463 \r 0x6E6690 \s 0x9A92B8 \v 0x7DB4B4)
+        rows    [".........bbb...."
+                 "........c...b..."
+                 ".......c...pq..."
+                 ".......c..pqrq.."
+                 ".......c..pqrs.."
+                 "...bbb.c..pqrq.."
+                 "..pq..bc..p.vp.."
+                 ".pqrq..c....v..."
+                 ".pqrs..cb......."
+                 ".pqrq..cbbb....."
+                 ".p.vp..cb..pq..."
+                 "...v...cb..pqr.."
+                 ".......cb..pvq.."
+                 "..ee...cb...e..."
+                 ".edfee.cb.eefde."
+                 "...eddecbedde..."]
+        plant (apply sprite! "duskwort" colours rows)
+        drops (apply sprite! "duskwort_drops" {\v 0x86BFBE} rows)]
+    (apply icon! "duskwort" colours rows)
+    (model! "duskwort" (cross plant 0 0) (map #(assoc % :glow 13) (for [spin [45 135]] (card {:at [8 0 8] :spin spin :tex drops :raise 0.04})))))
+
+  ;; Cinderwort: a thistle that never quite went out. 9 faces.
+  (let [colours (assoc green \s 0xC8662A \n 0x8E7D58 \k 0x2A2220 \q 0x5A2E22 \r 0xC8662A \O 0xF0A63C \o 0x9A4526 \d 0x3A3F24 \e 0x545C30 \f 0x767C48)
+        lower   [".oo....cb......."
+                 ".oOo...cb...oo.."
+                 "..kb...cb..oOo.."
+                 "...bb..cb..bk..."
+                 ".t..bb.cb.bb...."
+                 ".ee..bbcbbb..ee."
+                 "feete..cb.eetef."
+                 "..eddeecbeedd..."]
+        plant (apply sprite! "cinderwort" colours
+                     (concat ["....s...s...s..."
+                              ".....s.ss.s....."
+                              ".....ssssss....."
+                              "...n.kkkkkk.n..."
+                              "....kkkkkkkk...."
+                              "...nkkkkkkkkn..."
+                              "....kkkkkkkk...."
+                              "......kcbk......"] lower))
+        head  (sprite! "cinderwort_head" colours "kqkkq" "qOqkk" "kqrOq" "kkOrk" "qkkqk")
+        heart (sprite! "cinderwort_heart" colours "kqrqk" "qrOrq" "rOOOr" "qrOrq" "kqrqk")]
+    (apply icon! "cinderwort" colours
+           (concat ["....s...s...s..."
+                    ".....s.ss.s....."
+                    ".....srOOrs....."
+                    "...n.kqkqrk.n..."
+                    "....kqOrkqkk...."
+                    "...nkkrOqkrkn..."
+                    "....kqkrOqkk...."
+                    ".....kkqkkk....."] lower))
+    (model! "cinderwort" (cross plant 0 0)
+            (box [5.5 9 5.5] [5 5 5] {:side head :up heart} :glow 10 :only #{:up :north :south :east :west})))
+
+  ;; Rillstar: stars that open on the bank and tip to catch the rain. 10 faces.
+  (let [colours (assoc green \h 0x9DB6D6 \w 0xDCE8F0 \i 0x7FA0CE \u 0xE2CE86)
+        reeds (sprite! "rillstar" colours
+                       "................" "................" "................"
+                       ".......hh......."
+                       ".......cb......."
+                       ".......cb..hh..."
+                       ".......cb..cb..."
+                       ".......cb..cb..."
+                       "..hi...cb..b...."
+                       "..cb...cb.cb...."
+                       "..cb..ecbecb...."
+                       "...cb.ecbecb.f.."
+                       ".f.cb.ecbebb.ef."
+                       ".ef.cbecbeb..ed."
+                       "..ed.cdcbdbeed.."
+                       "...dedcabdded...")
+        star  (sprite! "rillstar_star" colours
+                       "..h.h.."
+                       ".hwhwh."
+                       "hwwiwwh"
+                       ".hiuih."
+                       "hwwiwwh"
+                       ".hwhwh."
+                       "..h.h..")
+        open  (fn [middle spin tilt] (card {:at (along middle tilt spin -3.5) :spin spin :tilt tilt :tex star :glow 6}))]
+    (icon! "rillstar" colours
+           "................"
+           ".......h.h......"
+           "......hwhwh....."
+           ".....hwwiwwh...."
+           "......hiuih....."
+           ".....hwwiwwh...."
+           "......hwhwh....."
+           "...h.h.hch......"
+           "..hwhwh.cb.h.h.."
+           ".hwwiwwhcbhwhwh."
+           "..hiuih.cb.hiuih"
+           ".hwwiwwhcbhwhwh."
+           "..hwhwh.cbbh.h.."
+           "...hbh.ecbbc..f."
+           "ef..bb.ecbbc.fe."
+           ".deedbdecbdeed..")
+    (model! "rillstar" (cross reeds 0 0)
+            (open [8 13 8] 200 55) (open [5.2 10.8 5.2] 140 50) (open [11.6 8 11.6] 235 50)))
+
+  ;; Mawroot: two hungry little traps on one root. 12 faces.
+  (let [colours (assoc green \n 0xE3D8BC \N 0xB3A27E \k 0x272E1B \l 0x414D27 \m 0x5F6E33 \o 0x7F8C48)
+        ;; numbers are flesh, so a leaf can never borrow its red
+        meat    (assoc colours \1 0x4C141C \2 0x7A2226 \3 0xA83430 \4 0xE8703C)
+        root  (sprite! "mawroot" colours
+                       "................" "................" "................" "................" "................" "................"
+                       ".......cb......."
+                       ".......cb......."
+                       ".......bb......."
+                       "....ol.cb......."
+                       "....lk.cb..t...."
+                       ".....c.cb.cb...."
+                       ".ff..bccbcb..ff."
+                       ".eef..bcbb..fee."
+                       "..eddeecbeedde.."
+                       "....ddaabddd....")
+        skin  (sprite! "mawroot_skin" meat "n.n.n.n" "momomom" "ommmmmo" "mmlmlmm" "lmmlmml" "lmlmlml" ".lklkl.")
+        flesh (sprite! "mawroot_flesh" meat "n.n.n.n" "mnmnmnm" "m23332m" "m23432m" "m23432m" "m12321m" ".m111m.")
+        skin2  (sprite! "mawroot_small_skin" meat "n.n.n" "omomo" "mmmmm" "lmlml" "lklkl")
+        flesh2 (sprite! "mawroot_small_flesh" meat "n.n.n" "mnmnm" "m232m" "m343m" "m121m")
+        trap  (fn [at spin skin flesh lean gape]
+                [(card {:at at :spin spin :tilt lean :tex skin :inside flesh :glow 5})
+                 (card {:at at :spin spin :tilt (- lean gape) :tex flesh :inside skin :glow 5})])]
+    (icon! "mawroot" meat
+           "................"
+           "...n..n..n..n..."
+           "..kmommommommk.."
+           "..kNnkNnnNknNk.."
+           "..k1n21nn12n1k.."
+           "..k1223443221k.."
+           "..k1234444321k.."
+           "..kN12333321Nk.."
+           "...knNnNNnNnk..."
+           "....klmmmmlk...."
+           "......kcbk......"
+           ".ff....cb....ff."
+           "feef...cb...feef"
+           ".edde..cb..edde."
+           "..deddecbedded.."
+           "....ddaabdd.....")
+    (model! "mawroot" (cross root 0 0)
+            (trap [8 9.6 7.2] 12 skin flesh 66 58) (trap [11 4.4 9.6] 48 skin2 flesh2 66 58)))
+
+  ;; Ashlily: black petals, and a throat still hot. 12 faces.
+  (let [colours {\a 0x7C7670 \o 0x1E1A1C \p 0x352E30 \q 0x4A4042 \r 0xC8662A \y 0xF2C060 \b 0x3A3C2C \c 0x5C5C44 \d 0x3E402E \e 0x5E604A \f 0x8C8A70}
+        stem  (sprite! "ashlily" colours
+                       "................" "................" "................" "................"
+                       "................" "................" "................" "................"
+                       ".......cb......."
+                       ".......cb......."
+                       ".f.....cb.....f."
+                       ".ef...ecb....fe."
+                       "..ef..ecbe..fe.."
+                       "..dee.dcbd.eed.."
+                       "...ddedcbdedd..."
+                       ".....ddcbdd.....")
+        outer (sprite! "ashlily_petal" colours "..a.." ".oqo." ".oqo." "opqpo" "opqpo" "opqpo" ".oqo." "..o..")
+        inner (sprite! "ashlily_throat" colours "..a.." ".apa." ".apa." "aprpa" "aprpa" "oprpo" ".ryr." "..y..")]
+    (icon! "ashlily" colours
+           "................"
+           ".......a........"
+           "..a...apa...a..."
+           ".apa..apa..apa.."
+           ".aqpa.apa.apqa.."
+           "..aqpaapaapqa..."
+           "...aqrprprqa...."
+           "...oqrryrrqo...."
+           "....oqryrqo....."
+           ".....oqyqo......"
+           "......oco......."
+           ".f.....c.....f.."
+           ".ef....c....fe.."
+           "..ee..ec...ee..."
+           "..ddeedcdeedd..."
+           "....dddcddd.....")
+    (model! "ashlily" (cross stem 0 0)
+            (petals {:at [8 7.6 8] :r 0.5 :turn 20 :tex outer :inside inner :tilt 40 :glow 7}))))
+
+;; Greyroot: a root as grey as ash, poking out of the hill. Where it was snapped off there is a little light in it.
+(let [bark  [0x3E3B38 0x57534E 0x716C65 0x8D877E]
+      skin  (fn [seed] (fn [x y] (argb 255 (pal bark (+ 0.1 (* 0.55 (smooth seed 2 (* 0.45 x) y)) (* 0.3 (noise seed x y)))))))
+      ;; Along the root on the sides, across it at the tip.
+      thick (texture! "greyroot_thick" 7 6 (skin 51))
+      top   (texture! "greyroot_top" 6 7 (fn [x y] ((skin 52) y x)))
+      thin  (texture! "greyroot_thin" 7 4 (skin 53))
+      ridge (texture! "greyroot_ridge" 4 7 (fn [x y] ((skin 54) y x)))
+      tip   (texture! "greyroot_tip" 6 6 (fn [x y] (argb 255 (if (< (Math/hypot (- x 2.5) (- y 2.5)) 1.6) (bark 0) (pal bark (+ 0.3 (* 0.5 (noise 55 x y))))))))
+      cut   (texture! "greyroot_cut" 6 6 (fn [x y] (let [d (Math/hypot (- x 2.5) (- y 2.5))]
+                                                     (argb 255 (cond (< d 0.9) 0x9CEAB0 (< d 1.8) 0x5E8A68 (< d 2.7) 0xA49C8C :else (bark 1))))))
+      hairs (sprite! "greyroot_hairs" {\a 0x57534E \b 0x716C65 \c 0x8D877E}
+                     "..b....a.b.."
+                     "..b....a.b.."
+                     "..a...b..a.."
+                     ".b....b...a."
+                     ".b....a...a."
+                     ".a.....a...."
+                     "..a....a...."
+                     "..a.........")
+      outer (fn [[x y z] [w h d] tilt side up end]
+              (update (box [x y z] [w h d] {:side side :up up :down up} :only #{:up :down :north :east :west} :rot [tilt 0 0] :pivot [8 8 16])
+                      :faces assoc :north {:texture (str "#" (:tex end)) :uv [0 0 (min w (:w end)) (min h (:h end))]}))]
+  (model! "greyroot"
+          (outer [5 6 9] [6 6 7] 8 thick top tip)
+          (outer [6 8 3] [4 4 7] -6 thin ridge tip)
+          (card {:at [8 0.5 9] :spin 0 :tex hairs})
+          (card {:at [8 0.5 10] :spin 90 :tex hairs}))
+  (model! "greyroot_stump"
+          (assoc-in (outer [5 6 12.5] [6 6 3.5] 8 thick top cut) [:glow] 6))
+  (icon! "greyroot" {\k 0x2C2A28 \a 0x3E3B38 \b 0x57534E \c 0x716C65 \d 0x8D877E \e 0xA8A196 \v 0x9CEAB0 \w 0x5E8A68}
+         "................"
+         ".............ka."
+         "............kcb."
+         "....k......kdck."
+         "....bk....kdck.."
+         ".....ck..kecb..."
+         "......ckkedcak.."
+         ".......kedcb.ka."
+         "......kedcbak..."
+         ".....kedcbakk..."
+         "....kedcbak.bk.."
+         "...kwecbak...b.."
+         "..kwvwbakb......"
+         "..kvvwak..k....."
+         "...kwwk........."
+         "....kk.........."))
+
+;; Copper: the same shapes in thin sheet and rivets, at each of its four ages.
+(doseq [[age metal deep] [[0 [0x5E2F20 0x874A33 0xAC694B 0xCB8C68] 0x3A1C14]
+                          [1 [0x51423A 0x70604F 0x8D7B65 0xA99A80] 0x2E2822]
+                          [2 [0x2F4A42 0x486B5B 0x658C75 0x86A98F] 0x1D2F2A]
+                          [3 [0x24493F 0x376A5B 0x518B78 0x76AE98] 0x162E28]]
+        :let [named (fn [base] (if (zero? age) base (str base "_" age)))
+              sheet (fn [seed x y base] (pal metal (+ base (* 0.3 (smooth seed 3 x y)) (* 0.16 (noise seed x y)))))
+              ;; Green runs down from the seams first.
+              rivet (fn [on x y otherwise] (cond (on x y) (metal 3) (on (dec x) (dec y)) (metal 0) :else otherwise))]]
+  (pod! (named "copper_sporecaster")
+        (fn [x y] (argb 255 (cond (#{3 12} y) (rivet (fn [x _] (= 2 (mod x 5))) x y (metal 2)) (#{4 13} y) (metal 0)
+                                  (zero? (mod x 8)) (metal 0) :else (sheet 61 x y 0.2))))
+        (fn [x y] (let [d (Math/hypot (- x 7.5) (- y 7.5))]
+                    (argb 255 (cond (> d 7.4) (metal 0) (> d 6) (metal 3) (> d 4.6) deep (> d 3) 0x1E4A4C (> d 1.6) 0x357F7E :else 0x9AD2C8))))
+        (fn [x y] (argb 255 (pal [0x46562A 0x5C6E34 0x75883F] (smooth 32 2 x y) x y)))
+        (fn [x y] (argb 255 (cond (< y 2) (metal 3) (> y 13) (metal 0) :else (sheet 63 x y 0.3)))))
+  (let [side (texture! (named "copper_basin_side") 16 8
+                       (fn [x y] (argb 255 (cond (= 0 y) (metal 3) (= 7 y) (metal 0) (#{0 15} x) (metal 1) (= 8 x) (metal 0)
+                                                 :else (rivet (fn [x y] (and (#{2 6 10 13} x) (#{2 5} y))) x y (sheet 64 x y 0.25))))))
+        rim  (texture! (named "copper_basin_rim") 16 16
+                       (fn [x y] (let [e (min x y (- 15 x) (- 15 y))]
+                                   (cond (> e 1) 0 (and (zero? e) (= x y)) (argb 255 (metal 0)) (zero? e) (argb 255 (metal 3)) :else (argb 255 (sheet 65 x y 0.35))))))
+        well (texture! (named "copper_basin_well") 16 16 (fn [x y] (argb 255 (mix deep (sheet 66 x y 0.1) (if (< y 1) 0.7 0.45)))))]
+    ;; As deep and as wide as a Stillpool: render.clj draws the mana in both.
+    (model! (named "copper_basin")
+            (box [0 0 0] [16 8 16] {:side side :up rim :down well})
+            (box [2 0 2] [12 2 12] {:all well} :only #{:up})
+            (box [0 2 2] [2 6 12] {:all well} :only #{:east}) (box [14 2 2] [2 6 12] {:all well} :only #{:west})
+            (box [2 2 0] [12 6 2] {:all well} :only #{:south}) (box [2 2 14] [12 6 2] {:all well} :only #{:north}))))
 
 ;; The Greenwood's leaves, each as big as an island. The vein is the light in them.
 (let [skin (fn [seed colours] (fn [x y] (argb 255 (pal colours (+ (* 0.75 (smooth seed 3 x y)) (* 0.3 (noise seed x y))) x y))))

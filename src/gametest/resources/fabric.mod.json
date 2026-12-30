@@ -6,6 +6,6 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": ["gloamroot.test.GardenTest"],
-		"fabric-client-gametest": ["gloamroot.test.GardenPhotos", "gloamroot.test.AllboughPhotos"]
+		"fabric-client-gametest": ["gloamroot.test.GardenPhotos", "gloamroot.test.AllboughPhotos", "gloamroot.test.WildPhotos"]
 	}
 }

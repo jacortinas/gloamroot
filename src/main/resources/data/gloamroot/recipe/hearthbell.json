@@ -1,7 +1,7 @@
 {
 	"type": "minecraft:crafting_shapeless",
 	"ingredients": [
-		"minecraft:poppy",
+		"gloamroot:ashlily",
 		"minecraft:furnace",
 		"gloamroot:dewsteel_ingot"
 	],

@@ -1,0 +1,28 @@
+{
+	"type": "minecraft:block",
+	"pools": [
+		{
+			"condition": {
+				"type": "minecraft:survives_explosion"
+			},
+			"entries": [
+				{
+					"type": "minecraft:item",
+					"name": "gloamroot:copper_sporecaster",
+					"modifier": [
+						{
+							"type": "minecraft:copy_state",
+							"block": "gloamroot:copper_sporecaster",
+							"properties": [
+								"green",
+								"waxed"
+							]
+						}
+					]
+				}
+			],
+			"rolls": 1
+		}
+	],
+	"random_sequence": "gloamroot:blocks/copper_sporecaster"
+}

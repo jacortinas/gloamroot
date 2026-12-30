@@ -1,9 +1,8 @@
 {
 	"type": "minecraft:crafting_shapeless",
 	"ingredients": [
-		"minecraft:cornflower",
-		"minecraft:water_bucket",
-		"minecraft:glowstone_dust"
+		"gloamroot:rillstar",
+		"minecraft:water_bucket"
 	],
 	"result": {
 		"id": "gloamroot:rainbell"

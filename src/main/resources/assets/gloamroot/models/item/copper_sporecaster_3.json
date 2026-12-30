@@ -1,0 +1,7 @@
+{
+	"parent": "gloamroot:item/sporecaster",
+	"textures": {
+		"pod": "gloamroot:block/copper_sporecaster_3",
+		"particle": "gloamroot:block/copper_sporecaster_3"
+	}
+}

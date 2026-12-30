@@ -1,0 +1,11 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/duskwort", "duskwort": "gloamroot:block/duskwort", "duskwort_drops": "gloamroot:block/duskwort_drops"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#duskwort", "uv": [16, 0, 0, 16]}, "south": {"texture": "#duskwort", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#duskwort", "uv": [16, 0, 0, 16]}, "south": {"texture": "#duskwort", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 7.96], "to": [16.0, 16, 8.04], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#duskwort_drops", "uv": [16, 0, 0, 16]}, "south": {"texture": "#duskwort_drops", "uv": [0, 0, 16, 16]}}, "light_emission": 13, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 7.96], "to": [16.0, 16, 8.04], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#duskwort_drops", "uv": [16, 0, 0, 16]}, "south": {"texture": "#duskwort_drops", "uv": [0, 0, 16, 16]}}, "light_emission": 13, "shade_direction_override": "up"}
+	]
+}
