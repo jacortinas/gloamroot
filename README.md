@@ -123,8 +123,10 @@ The tasks above that start the game start Fabric's. NeoForge's have names of the
 | `runNeoClient`, `runNeoServer` | Play it on NeoForge |
 | `runNeoGameTest` | The same garden tests as `runGameTest` |
 | `runNeoPackagedGarden` | Those tests beside the packaged jar, where only the jar brings Clojure |
+| `runNeoPackagedClient` | The packaged jar in the real client, as `Guest`. It can join a world that `runNeoClient` has open to the network |
 
 `runClientGameTest` leans on a Fabric tool, so nothing plays the NeoForge client by itself. Look at it by hand, or through the REPL.
+With the Mac's screen locked it hangs at its loading window, unless `neoforge/run/config/fml.toml` says `earlyWindowControl = false`.
 
 ## Layout
 

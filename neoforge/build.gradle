@@ -72,6 +72,13 @@ neoForge {
 			sourceSet = sourceSets.packaged
 			loadedMods = [mods.gloamroot_test]
 		}
+		// Another name than neoClient's, so that it can join a world opened there.
+		neoPackagedClient {
+			client()
+			programArguments.addAll('--username', 'Guest')
+			sourceSet = sourceSets.packaged
+			loadedMods = []
+		}
 	}
 }
 
