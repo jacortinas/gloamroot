@@ -1,0 +1,349 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {
+		"pod": "wildbloom:block/sporecaster",
+		"particle": "wildbloom:block/sporecaster"
+	},
+	"elements": [
+		{
+			"from": [
+				4,
+				0,
+				4
+			],
+			"to": [
+				12,
+				2,
+				12
+			],
+			"faces": {
+				"north": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"south": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"east": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"west": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"up": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"down": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				6,
+				2,
+				6
+			],
+			"to": [
+				10,
+				4,
+				10
+			],
+			"faces": {
+				"north": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"south": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"east": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"west": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"up": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				},
+				"down": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						8,
+						8,
+						16
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				3,
+				3,
+				2
+			],
+			"to": [
+				13,
+				13,
+				11
+			],
+			"faces": {
+				"north": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						0,
+						8,
+						8
+					]
+				},
+				"south": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						0,
+						8,
+						8
+					]
+				},
+				"east": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						0,
+						8,
+						8
+					]
+				},
+				"west": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						0,
+						8,
+						8
+					]
+				},
+				"up": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						0,
+						8,
+						8
+					]
+				},
+				"down": {
+					"texture": "#pod",
+					"uv": [
+						0,
+						0,
+						8,
+						8
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				5,
+				5,
+				11
+			],
+			"to": [
+				11,
+				11,
+				13
+			],
+			"faces": {
+				"north": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"south": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"east": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"west": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"up": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"down": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				4,
+				4,
+				13
+			],
+			"to": [
+				12,
+				12,
+				15
+			],
+			"faces": {
+				"north": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"south": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						0,
+						16,
+						8
+					]
+				},
+				"east": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"west": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"up": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				},
+				"down": {
+					"texture": "#pod",
+					"uv": [
+						8,
+						8,
+						16,
+						16
+					]
+				}
+			}
+		}
+	]
+}

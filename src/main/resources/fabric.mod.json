@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "wildbloom",
+	"version": "${version}",
+	"name": "Wildbloom",
+	"description": "Magic you grow. Flowers make mana, pools hold it, flowers spend it. No menus.",
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["wildbloom.shell.WildbloomMod"],
+		"client": ["wildbloom.shell.client.WildbloomClient"]
+	},
+	"accessWidener": "wildbloom.classtweaker",
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

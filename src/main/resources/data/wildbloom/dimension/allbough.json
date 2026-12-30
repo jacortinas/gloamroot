@@ -1,0 +1,10 @@
+{
+	"type": "wildbloom:allbough",
+	"generator": {
+		"type": "wildbloom:canopy",
+		"biome_source": {
+			"type": "minecraft:fixed",
+			"biome": "wildbloom:greenwood"
+		}
+	}
+}

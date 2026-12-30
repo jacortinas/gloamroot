@@ -1,0 +1,16 @@
+classTweaker v2 official
+
+# The Hearthbell reads and sets a furnace's timers, and asks it what it can cook.
+accessible	field	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	dataAccess	Lnet/minecraft/world/inventory/ContainerData;
+accessible	field	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	quickCheck	Lnet/minecraft/world/item/crafting/RecipeManager$CachedCheck;
+accessible	field	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	speedMultiplier	F
+accessible	method	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	getBurnDuration	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;)I
+accessible	method	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	getSpeedMultiplier	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;)F
+accessible	method	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	getTotalCookTime	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;)I
+
+# The Allbough has a sky of its own. It borrows the End's way of drawing one, with another picture, box and shader.
+accessible	field	net/minecraft/client/renderer/SkyRenderer	endSkyBuffer	Lcom/mojang/renderpearl/api/buffers/GpuBuffer;
+mutable	field	net/minecraft/client/renderer/SkyRenderer	endSkyBuffer	Lcom/mojang/renderpearl/api/buffers/GpuBuffer;
+accessible	field	net/minecraft/client/renderer/SkyRenderer	endSkyTexture	Lnet/minecraft/client/renderer/texture/TextureHandle;
+mutable	field	net/minecraft/client/renderer/SkyRenderer	endSkyTexture	Lnet/minecraft/client/renderer/texture/TextureHandle;
+accessible	field	net/minecraft/client/renderer/pipeline/RenderPipelines	DYNAMIC_PIPELINES_CACHE	Ljava/util/Map;

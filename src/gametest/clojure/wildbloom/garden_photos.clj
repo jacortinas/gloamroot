@@ -1,0 +1,279 @@
+(ns wildbloom.garden-photos
+  "Builds a small garden in the real client, plants and aims a caster by hand, takes photos of it at work,
+  then reopens the world to check it remembers."
+  (:require [wildbloom.rules :as rules]
+            [wildbloom.world :as world])
+  (:import (java.util.function Function)
+           (net.fabricmc.fabric.api.client.gametest.v1.context ClientGameTestContext TestSingleplayerContext)
+           (net.fabricmc.fabric.api.client.gametest.v1.screenshot TestScreenshotOptions)
+           (net.minecraft.client Minecraft Options)
+           (net.minecraft.core BlockPos)
+           (net.minecraft.server MinecraftServer)
+           (net.minecraft.world Container)
+           (net.minecraft.world.entity.item ItemEntity)
+           (net.minecraft.world.phys AABB)
+           (org.apache.commons.lang3.function FailableConsumer FailableFunction)
+           (wildbloom.shell LivingBlock)))
+
+(set! *warn-on-reflection* true)
+
+(def pool [0 -59 0])
+(def caster [-6 -59 0])
+
+(def garden
+  ["gamerule send_command_feedback false" "gamerule advance_time false" "gamerule advance_weather false" "time set 12900" "weather clear"
+   "fill -14 -60 -12 12 -60 12 grass_block"
+   "fill 3 -60 -3 6 -60 2 farmland[moisture=7]"
+   "fill 3 -59 -3 6 -59 2 wheat[age=1]"
+   "setblock 0 -59 0 wildbloom:stillpool"
+   "setblock 2 -59 -1 wildbloom:rainbell"
+   "setblock 2 -59 1 wildbloom:rainbell"
+   "setblock -8 -59 -1 wildbloom:emberbell"
+   "setblock -8 -59 1 wildbloom:emberbell"
+   "setblock -7 -59 -2 wildbloom:emberbell"])
+
+(defn- commands! [^TestSingleplayerContext game commands]
+  (doseq [^String c commands] (.runCommand (.getServer game) c)))
+
+(defn- state-at [^TestSingleplayerContext game pos]
+  (.computeOnServer (.getServer game)
+                    (reify FailableFunction
+                      (apply [_ server] (some-> (world/living-at (.overworld ^MinecraftServer server) pos) .data)))))
+
+(defn- pool-mana [game] (some-> (state-at game pool) rules/mana))
+
+(defn- fill! [^TestSingleplayerContext game pos amount]
+  (.runOnServer (.getServer game)
+                (reify FailableConsumer
+                  (accept [_ server]
+                    (let [e (world/living-at (.overworld ^MinecraftServer server) pos)]
+                      (.setData e (assoc (.data e) :mana amount) true))))))
+
+(defn- lands-at [^TestSingleplayerContext game]
+  (.computeOnServer (.getServer game)
+                    (reify FailableFunction
+                      (apply [_ server]
+                        (let [level (.overworld ^MinecraftServer server)]
+                          (world/landing level caster (:aim (.data (world/living-at level caster)))))))))
+
+(defn- check! [ok message] (when-not ok (throw (AssertionError. (str message)))))
+
+(defn- use-on!
+  "What a player does: look at a block and right-click it with something in hand."
+  [^ClientGameTestContext context game item [x y z]]
+  (commands! game [(str "item replace entity @a weapon.mainhand with " item)])
+  (.waitTicks context 3)
+  (.lookAt (.getInput context) (BlockPos. (int x) (int y) (int z)))
+  (.waitTicks context 3)
+  (.pressKey (.getInput context) ^Function (reify Function (apply [_ options] (.-keyUse ^Options options))))
+  (.waitTicks context 6))
+
+(defn- photo [^ClientGameTestContext context ^String title]
+  (let [^TestScreenshotOptions options (.withSize (TestScreenshotOptions/of title) 1280 720)]
+    (.takeScreenshot context options)))
+
+(def workshop "A second pool, over a Changestone, away from the garden." [0 -59 8])
+
+(defn- found-near
+  "What lies within a block of a pool, as [item count place], measured from the pool's corner."
+  [^TestSingleplayerContext game [x y z]]
+  (.computeOnServer (.getServer game)
+                    (reify FailableFunction
+                      (apply [_ server]
+                        (into []
+                              (map (fn [^ItemEntity item]
+                                     [(str (.getItem (.getItem item)))
+                                      (.getCount (.getItem item))
+                                      (mapv #(/ (Math/round (* 100.0 (- (double %1) (double %2)))) 100.0)
+                                            [(.getX item) (.getY item) (.getZ item)] [x y z])]))
+                              (.getEntitiesOfClass (.overworld ^MinecraftServer server) ItemEntity
+                                                   (.inflate (AABB. (BlockPos. (int x) (int y) (int z))) 1.0)))))))
+
+(defn- in-pool
+  "How many of an item lie inside the basin."
+  [found item]
+  (reduce + (for [[it n [x y z]] found
+                  :when (and (= it item) (< 0.0 x 1.0) (< 0.0 y 0.6) (< 0.0 z 1.0))]
+              n)))
+
+(defn- throw-in!
+  "Looks at a block with n of something in hand and drops them one by one, as a player would."
+  [^ClientGameTestContext context game item n [x y z]]
+  (commands! game [(str "item replace entity @a weapon.mainhand with " item " " n)])
+  (.waitTicks context 3)
+  (.lookAt (.getInput context) (BlockPos. (int x) (int y) (int z)))
+  (.waitTicks context 3)
+  (dotimes [_ n]
+    (.pressKey (.getInput context) ^Function (reify Function (apply [_ options] (.-keyDrop ^Options options))))
+    (.waitTicks context 1)))
+
+(defn- craft-by-hand! [^ClientGameTestContext context game]
+  ;; From a few steps back, looking level: a lob.
+  (commands! game ["setblock 0 -60 8 wildbloom:changestone" "setblock 0 -59 8 wildbloom:stillpool"
+                   "gamemode survival @a" "tp @a 0.5 -59 10.9"])
+  (.waitTicks context 5)
+  (fill! game workshop 9500)
+  (throw-in! context game "iron_ingot" 3 (update workshop 1 inc))
+  (.lookAt (.getInput context) (BlockPos. 0 -59 8))
+  (.waitTicks context 6)
+  (dotimes [i 8]
+    (.waitTicks context 3)
+    (photo context (str "5-infusing-" i)))
+  (.waitTicks context 30)
+  ;; Minecraft scatters what you throw, and from here about one in ten flies over. A player would throw another.
+  (loop [spare 7]
+    (when (and (pos? spare) (not= 500 (:mana (state-at game workshop))))
+      (throw-in! context game "iron_ingot" 1 (update workshop 1 inc))
+      (.waitTicks context 30)
+      (recur (dec spare))))
+  (.lookAt (.getInput context) (BlockPos. 0 -59 8))
+  (.waitTicks context 3)
+  (photo context "6-dewsteel")
+  (let [found (found-near game workshop)]
+    (println "wildbloom: three ingots thrown in by hand became" found "leaving" (state-at game workshop))
+    (check! (= 3 (in-pool found "wildbloom:dewsteel_ingot")) "thrown iron should land in the pool and change")
+    (check! (= 500 (:mana (state-at game workshop))) "three Dewsteel should cost 9000"))
+  ;; Right at the rim, looking down: a drop.
+  (commands! game ["kill @e[type=item]" "tp @a 0.5 -59 9.4"])
+  (fill! game workshop 100)
+  (throw-in! context game "blaze_rod" 1 workshop)
+  (.waitTicks context 26)
+  (photo context "7-not-enough-mana")
+  (let [found (found-near game workshop)]
+    (println "wildbloom: a pool too poor for a blaze rod holds" found)
+    (check! (= 1 (in-pool found "minecraft:blaze_rod")) "a blaze rod dropped at the rim should land in the pool and stay")))
+
+;; --- the kitchen: a Hearthbell cooks, a Supperbell eats, a caster brings the mana back
+
+(def kitchen-pool [-1 -59 -8])
+(def kitchen-caster [3 -59 -8])
+(def supper [4 -59 -7])
+
+(defn- slot-of
+  "What lies in the output of a furnace."
+  [^TestSingleplayerContext game [x y z]]
+  (.computeOnServer (.getServer game)
+                    (reify FailableFunction
+                      (apply [_ server]
+                        (let [e (.getBlockEntity (.overworld ^MinecraftServer server) (BlockPos. (int x) (int y) (int z)))]
+                          (str (.getItem ^Container e 2)))))))
+
+(defn- cook-by-hand! [^ClientGameTestContext context ^TestSingleplayerContext game]
+  (commands! game ["setblock -1 -59 -8 wildbloom:stillpool" "setblock 1 -59 -9 wildbloom:hearthbell"
+                   "setblock 0 -59 -11 furnace[facing=south]{Items:[{Slot:0b,id:\"minecraft:potato\",count:8}]}"
+                   "setblock 1 -59 -11 smoker[facing=south]{Items:[{Slot:0b,id:\"minecraft:beef\",count:8}]}"
+                   "setblock 2 -59 -11 blast_furnace[facing=south]{Items:[{Slot:0b,id:\"minecraft:raw_gold\",count:8}]}"
+                   "setblock 3 -59 -8 wildbloom:sporecaster" "setblock 4 -59 -7 wildbloom:supperbell"
+                   "kill @e[type=item]" "gamemode survival @a" "tp @a 4.5 -59 -3.6"])
+  (.runOnServer (.getServer game)
+                (reify FailableConsumer
+                  (accept [_ server] (world/aim-at! (.overworld ^MinecraftServer server) kitchen-caster [-0.5 -58.7 -7.5]))))
+  (fill! game kitchen-pool 3000)
+  ;; Three dishes, one at a time, thrown from a few steps back.
+  (doseq [[i [dish wait]] (map-indexed vector [["bread" 84] ["cooked_chicken" 94] ["cooked_beef" 60]])]
+    (throw-in! context game dish 1 (update supper 1 inc))
+    (.lookAt (.getInput context) (BlockPos. 3 -59 -9))
+    (.waitTicks context 36)
+    (photo context (str "8-supper-" i))
+    (.waitTicks context (- (int wait) 36)))
+  (println "wildbloom: after bread, chicken and most of a steak the Supperbell has" (state-at game supper))
+  (check! (= ["minecraft:cooked_beef" "minecraft:cooked_chicken" "minecraft:bread"] (:foods (state-at game supper)))
+          "three dishes thrown by hand should all be eaten, in order")
+  (commands! game ["gamemode spectator @a" "tp @a 1.2 -56.9 -4.3 180 28"])
+  (.waitTicks context 8)
+  (dotimes [i 5]
+    (.waitTicks context 7)
+    (photo context (str "9-kitchen-" i)))
+  (let [cooked (mapv #(slot-of game [% -59 -11]) [0 1 2])]
+    (println "wildbloom: the kitchen has made" cooked "and its caster holds" (rules/mana (state-at game kitchen-caster)))
+    (check! (every? #(re-find #"baked_potato|cooked_beef|gold_ingot" %) cooked) "all three furnaces should cook")))
+
+(defn- plant-by-hand! [^ClientGameTestContext context game]
+  (commands! game ["gamemode creative @a" "tp @a -5.5 -59 2.2"])
+  (.waitTicks context 5)
+  (use-on! context game "wildbloom:sporecaster" (update caster 1 dec))
+  (let [[x y z] (:aim (state-at game caster))]
+    (println "wildbloom: planted by hand, facing" [x y z])
+    (check! (and z (< (double z) -0.9) (= 0.0 y)) "a caster should face the way its planter does")
+    (check! (nil? (lands-at game)) "facing north there is nothing to hit"))
+  (commands! game ["tp @a -3 -59 2.6"])
+  (.waitTicks context 5)
+  (use-on! context game "wildbloom:dowsing_twig" caster)
+  (use-on! context game "wildbloom:dowsing_twig" pool)
+  (println "wildbloom: after two touches of the twig it faces" (:aim (state-at game caster)) "and lands at" (lands-at game))
+  (check! (= pool (lands-at game)) "two touches of the twig should aim the caster at the pool"))
+
+(defn- meet-by-hand!
+  "Plants a Supperbell from the west. It should look back at its planter."
+  [^ClientGameTestContext context ^TestSingleplayerContext game]
+  (commands! game ["gamemode creative @a" "tp @a -13.0 -59 8.5"])
+  (.waitTicks context 5)
+  (use-on! context game "wildbloom:supperbell" [-12 -60 8])
+  (let [facing (.computeOnServer (.getServer game)
+                                 (reify FailableFunction
+                                   (apply [_ server]
+                                     (let [state (.getBlockState (.overworld ^MinecraftServer server) (BlockPos. -12 -59 8))]
+                                       (when (instance? LivingBlock (.getBlock state))
+                                         (str (.getValue state LivingBlock/FACING)))))))]
+    (println "wildbloom: a Supperbell planted from the west looks" facing)
+    (photo context "10-face-to-face")
+    (check! (= "west" facing) "a plant should look at whoever plants it")))
+
+(def pockets ["emberbell" "rainbell" "supperbell" "hearthbell" "stillpool" "sporecaster" "changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig"])
+
+(defn- turn-out-pockets!
+  "Everything the mod adds, as it looks in the hand, the hotbar and the inventory."
+  [^ClientGameTestContext context game]
+  (let [toggle-hud  #(.runOnClient context (reify FailableConsumer (accept [_ client] (.toggle (.-hud (.-gui ^Minecraft client))))))
+        inventory   (reify Function (apply [_ options] (.-keyInventory ^Options options)))]
+    (commands! game (into ["clear @a" "gamemode survival @a" "tp @a 0.5 -59 5.5 180 10"]
+                          (map-indexed (fn [i item] (str "item replace entity @a " (if (< i 9) (str "hotbar." i) "inventory.0") " with wildbloom:" item)) pockets)))
+    (toggle-hud)
+    (.waitTicks context 10)
+    ;; At the window's own size: Minecraft lays the hotbar out for the window, not for a larger photo.
+    (.takeScreenshot context "11-hotbar")
+    (.pressKey (.getInput context) ^Function inventory)
+    (.waitTicks context 5)
+    (.takeScreenshot context "12-inventory")
+    (.pressKey (.getInput context) ^Function inventory)
+    (.waitTicks context 3)
+    (toggle-hud)))
+
+(defn shoot [^ClientGameTestContext context]
+  (with-open [game (.create (.worldBuilder context))]
+    (commands! game garden)
+    (.runOnClient context (reify FailableConsumer (accept [_ client] (.toggle (.-hud (.-gui ^Minecraft client))))))
+    (.waitForChunksRender (.getConnection game))
+    (plant-by-hand! context game)
+    (photo context "1-aimed-by-hand")
+    (commands! game ["gamemode spectator @a" "tp @a -3 -56.6 5.4 180 27"
+                     "summon item -8.3 -58.5 0.5 {Item:{id:\"minecraft:coal\",count:16},PickupDelay:32767}"
+                     "summon item -7.2 -58.5 -0.4 {Item:{id:\"minecraft:coal\",count:16},PickupDelay:32767}"])
+    (.waitTicks context 60)
+    (fill! game caster 900)
+    (.waitTicks context 14)
+    (dotimes [i 4]
+      (.waitTicks context 7)
+      (photo context (str "2-in-flight-" i)))
+    (.waitTicks context 160)
+    (photo context "3-garden-at-work")
+    (commands! game ["tp @a -2.6 -58.6 2.6 122 14"])
+    (.waitTicks context 6)
+    (dotimes [i 4]
+      (.waitTicks context 9)
+      (photo context (str "4-the-caster-" i)))
+    (println "wildbloom: pool filled by bursts alone" (pool-mana game))
+    (craft-by-hand! context game)
+    (cook-by-hand! context game)
+    (meet-by-hand! context game)
+    (turn-out-pockets! context game)
+    (let [before (pool-mana game)
+          save   (.getWorldSave game)]
+      (when-not (pos? (long before)) (throw (AssertionError. "the pool should hold mana")))
+      (def ^:private remembered [before save])))
+  (let [[before ^net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave save] remembered]
+    (with-open [game (.open save)]
+      (let [after (pool-mana game)]
+        (println "wildbloom: pool before closing" before "after reopening" after)
+        (when-not (and after (<= (abs (- (long before) (long after))) 400))
+          (throw (AssertionError. (str "the pool forgot its mana: " before " -> " after))))))))

@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"L": "#minecraft:logs",
+		"G": "minecraft:gold_ingot",
+		"D": "minecraft:glowstone_dust"
+	},
+	"pattern": [
+		"LLL",
+		"GD ",
+		"LLL"
+	],
+	"result": {
+		"id": "wildbloom:sporecaster"
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"S": "minecraft:stick",
+		"D": "minecraft:glowstone_dust"
+	},
+	"pattern": [
+		" D",
+		"S "
+	],
+	"result": {
+		"id": "wildbloom:dowsing_twig"
+	}
+}

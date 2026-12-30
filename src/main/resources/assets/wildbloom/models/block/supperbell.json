@@ -1,0 +1,15 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"supperbell_jaw_high": "wildbloom:block/supperbell_jaw_high", "supperbell_crown": "wildbloom:block/supperbell_crown", "supperbell_eyes": "wildbloom:block/supperbell_eyes", "supperbell_throat": "wildbloom:block/supperbell_throat", "supperbell_flesh": "wildbloom:block/supperbell_flesh", "particle": "wildbloom:block/supperbell_rosette", "supperbell_jaw_low": "wildbloom:block/supperbell_jaw_low", "supperbell_crest": "wildbloom:block/supperbell_crest", "supperbell_rosette": "wildbloom:block/supperbell_rosette"},
+	"elements": [
+		{"from": [0, 0, 0], "to": [16, 0.3, 16], "faces": {"up": {"texture": "#supperbell_rosette", "uv": [0, 0, 16, 16]}}},
+		{"from": [3, 0.5, 3], "to": [13, 5.5, 13], "faces": {"south": {"texture": "#supperbell_jaw_low", "uv": [0, 0, 10, 5]}, "north": {"texture": "#supperbell_jaw_low", "uv": [0, 0, 10, 5]}, "east": {"texture": "#supperbell_jaw_low", "uv": [0, 0, 10, 5]}, "west": {"texture": "#supperbell_jaw_low", "uv": [0, 0, 10, 5]}}},
+		{"from": [3, 0.5, 3], "to": [13, 3.5, 13], "faces": {"up": {"texture": "#supperbell_flesh", "uv": [0, 0, 10, 10]}}},
+		{"from": [3, 2.5, 3], "to": [13, 9.5, 3.4], "faces": {"south": {"texture": "#supperbell_throat", "uv": [0, 0, 10, 7]}}, "light_emission": 13},
+		{"from": [3, 4, 3], "to": [13, 9, 13], "faces": {"up": {"texture": "#supperbell_crown", "uv": [0, 0, 10, 10]}, "south": {"texture": "#supperbell_jaw_high", "uv": [0, 0, 10, 5]}, "north": {"texture": "#supperbell_jaw_high", "uv": [0, 0, 10, 5]}, "east": {"texture": "#supperbell_jaw_high", "uv": [0, 0, 10, 5]}, "west": {"texture": "#supperbell_jaw_high", "uv": [0, 0, 10, 5]}}, "rotation": {"origin": [8, 5, 3], "x": -28, "y": 0, "z": 0}},
+		{"from": [3, 6.2, 3], "to": [13, 7.2, 13], "faces": {"down": {"texture": "#supperbell_flesh", "uv": [0, 0, 10, 10]}}, "rotation": {"origin": [8, 5, 3], "x": -28, "y": 0, "z": 0}},
+		{"from": [3, 4, 3], "to": [13, 9, 13.06], "faces": {"south": {"texture": "#supperbell_eyes", "uv": [0, 0, 10, 5]}}, "rotation": {"origin": [8, 5, 3], "x": -28, "y": 0, "z": 0}, "light_emission": 15},
+		{"from": [0, 7.5, 6], "to": [16, 16.5, 6], "faces": {"south": {"texture": "#supperbell_crest", "uv": [0, 0, 16, 9]}, "north": {"texture": "#supperbell_crest", "uv": [0, 0, 16, 9]}}, "rotation": {"origin": [8, 5, 3], "x": -28, "y": 0, "z": 0}, "shade_direction_override": "up"}
+	]
+}

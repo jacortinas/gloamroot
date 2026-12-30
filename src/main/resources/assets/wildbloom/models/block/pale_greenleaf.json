@@ -1,0 +1,7 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {"particle": "wildbloom:block/pale_greenleaf", "pale_greenleaf": "wildbloom:block/pale_greenleaf"},
+	"elements": [
+		{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"up": {"texture": "#pale_greenleaf", "uv": [0, 0, 16, 16]}, "down": {"texture": "#pale_greenleaf", "uv": [0, 0, 16, 16]}, "south": {"texture": "#pale_greenleaf", "uv": [0, 0, 16, 16]}, "north": {"texture": "#pale_greenleaf", "uv": [0, 0, 16, 16]}, "east": {"texture": "#pale_greenleaf", "uv": [0, 0, 16, 16]}, "west": {"texture": "#pale_greenleaf", "uv": [0, 0, 16, 16]}}}
+	]
+}

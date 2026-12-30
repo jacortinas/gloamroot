@@ -1,0 +1,118 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+repositories {
+	maven {
+		name = 'Clojars'
+		url = 'https://repo.clojars.org'
+		content { includeGroup 'nrepl' }
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	accessWidenerPath = file('src/main/resources/wildbloom.classtweaker')
+
+	mods {
+		"wildbloom" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+// Clojure ships as source: 26.x is not remapped, so nothing has to be compiled ahead of time.
+sourceSets {
+	main { resources { srcDir 'src/main/clojure' } }
+	client { resources { srcDir 'src/client/clojure' } }
+}
+
+configurations {
+	cljTest
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "wildbloom-test"
+		enableGameTests = true
+		enableClientGameTests = true
+		// `eula = true` would accept Minecraft's EULA. That is the developer's call, so it is not set.
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// `include` is not transitive, so Clojure's own two dependencies are listed too.
+	implementation include("org.clojure:clojure:${project.clojure_version}")
+	implementation include("org.clojure:spec.alpha:${project.spec_alpha_version}")
+	implementation include("org.clojure:core.specs.alpha:${project.core_specs_alpha_version}")
+
+	// Development only: the live REPL. Never shipped.
+	runtimeOnly "nrepl:nrepl:${project.nrepl_version}"
+	runtimeOnly files('src/dev/clojure')
+
+	// What a player would have installed next to the packaged jar.
+	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	cljTest "org.clojure:clojure:${project.clojure_version}"
+}
+
+sourceSets.gametest.resources.srcDir 'src/gametest/clojure'
+
+// The rules have no Minecraft in them, so their tests start in a second.
+tasks.register('testRules', JavaExec) {
+	group = 'verification'
+	classpath = configurations.cljTest + files('src/main/clojure', 'src/test/clojure')
+	mainClass = 'clojure.main'
+	args '-e', "(require 'wildbloom.rules-test 'wildbloom.canopy-test) (let [{:keys [fail error]} (clojure.test/run-tests 'wildbloom.rules-test 'wildbloom.canopy-test)] (shutdown-agents) (System/exit (if (zero? (+ fail error)) 0 1)))"
+}
+
+// Loads every namespace against the real game, so typos and reflection show up without starting it.
+tasks.register('checkClojure', JavaExec) {
+	group = 'verification'
+	classpath = sourceSets.client.runtimeClasspath
+	mainClass = 'clojure.main'
+	// Some of Minecraft's classes will not load until its registries are up, as they are in the real game.
+	args '-e', "(net.minecraft.SharedConstants/tryDetectVersion) (net.minecraft.server.Bootstrap/bootStrap) (run! require '[wildbloom.registry wildbloom.world wildbloom.twig wildbloom.allbough wildbloom.core wildbloom.dev wildbloom.client.wisp wildbloom.client.render wildbloom.client.sky])"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// Redraws every texture from art/paint.clj.
+tasks.register('paint', JavaExec) {
+	classpath = configurations.cljTest
+	mainClass = 'clojure.main'
+	args 'art/paint.clj'
+}
+
+tasks.register('gametestJar', Jar) {
+	archiveClassifier = 'gametest'
+	from sourceSets.gametest.output
+}
+
+// The same garden, played from the packaged jar with no development classpath.
+tasks.register('runPackagedGarden', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	mods.from(tasks.named('gametestJar'))
+	jvmArgs.add('-Dfabric.client.gametest')
+}

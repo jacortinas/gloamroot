@@ -1,0 +1,116 @@
+# Wildbloom (working title)
+
+A magic mod you grow. Fabric, Minecraft 26.4.1, written in Clojure over a thin Java shell. No menus.
+
+## The loop
+
+Botania's core loop is the base: burn something, shoot the mana, spend it. The code and art are our own.
+
+| Block | What it does |
+|---|---|
+| **Emberbell** | Burns dropped furnace fuel within 3 blocks, one piece at a time, for 3 mana every 2 ticks. Coal is worth 1,200. Feeds a Sporecaster within 6 blocks. What it cannot pass on is lost once it is full. |
+| **Supperbell** | Eats dropped food within 1 block. A meal is worth its hunger points squared x 70 mana: bread 1,750, steak 4,480. Feeds a Sporecaster within 6 blocks. |
+| **Sporecaster** | Holds 1,000 mana and fires it in bursts of 160 where it is aimed. It fires only if the burst would land on a pool, or another Sporecaster, with room. |
+| **Stillpool** | Holds 10,000 mana. The surface shows how full it is. |
+| **Rainbell** | Draws from a pool within 10 blocks and rains on crops within 4, 40 mana per growth stage. |
+| **Hearthbell** | Draws from a pool within 10 blocks and runs furnaces, smokers and blast furnaces within 5, with no fuel and half as fast again. About 200 mana per item in a furnace. |
+
+**Feeding a Supperbell:** it likes variety. The same dish again is worth a half, then a third, and so on. Different
+dishes in a row are worth up to 1.8 times as much, and its burp rises in pitch as it gets happier. It eats a whole
+stack as one meal and ruins any food that lands near it while it chews, so feed it one item at a time. Chewing
+takes half a second per hunger point.
+
+**A garden that feeds itself:** Rainbells grow potatoes, a Hearthbell bakes them, a Supperbell turns them into mana.
+
+**Mana crafting:** drop things into a Stillpool and it changes them, up to ten every half second, for as long as it
+has the mana. A red mote over an item means the pool cannot afford it yet.
+
+| In any pool | Mana | | Over a Changestone | Mana |
+|---|---|---|---|---|
+| Iron ingot -> **Dewsteel** | 3,000 | | Cobblestone -> sand | 50 |
+| Ender pearl -> **Dewpearl** | 6,000 | | Soul sand -> soul soil | 120 |
+| | | | Flint -> gunpowder | 200 |
+| | | | Redstone -> glowstone dust | 300 |
+| | | | Blue orchid -> allium | 400 |
+| | | | Rotten flesh -> leather | 600 |
+| | | | Cactus -> slimeball | 1,200 |
+| | | | Blaze rod -> nether wart | 4,000 |
+| | | | Book and quill -> name tag | 6,000 |
+
+The **Changestone** goes directly under the pool. It is crafted from both new materials. The list lives in
+`infusions.clj`; one line adds a recipe.
+
+**Aiming:** a Sporecaster faces the way you do when you plant it. To aim it, right-click it with the
+**Dowsing Twig**, then right-click the target. A line of lights shows the path: cyan if it lands, red if not.
+
+**Bursts** fly at 4 blocks a second. They keep full strength for 12 blocks and are gone by 20. Solid blocks stop them;
+leaves and plants do not. A caster has one burst in the air at a time, so a nearer pool fills faster. Breaking a
+caster loses its burst.
+
+## The Allbough (a rough trial)
+
+A dimension with no ground: the inside of a canopy that has no outside. Leaves as big as islands, tilted any way, joined
+by branches that run in every direction. Where five or more meet there is a knot, which is level and mossy.
+
+- **`/allbough`** goes there and comes back. It needs cheats, and stands in for a real way in. Where you came from is
+  forgotten when the game closes; after that it takes you to the world's spawn.
+- **Falling never hurts there**, and whoever falls out of the bottom comes back in at the top.
+- **There is one biome so far**, the Greenwood. Nothing lives, grows or spawns in it yet.
+
+`canopy.clj` is the shape of it, with no Minecraft inside. Everything comes from a hash of the seed and a 64-block cell, so
+any chunk can be made alone and in any order.
+
+The sky is drawn in place of the End's, in two parts. `art/sky.clj` paints the far leaves and branches, nearly black, on to
+a box: a few that fill half the view, and many so far off that they are small. Suns drift in front of them, one pixel each. Wherever that picture is clear, the shader `allbough_sky.fsh` draws the void, and moves it: black holes that bend
+the light behind them, other universes, wormholes, whales, ships, and something with too many arms. It all repeats every
+twenty minutes, without a seam.
+
+## The look
+
+Old stone, black iron and flowers that remember something, made to sit beside vanilla: sixteen pixels a side, muted
+colours, and magic as the only bright thing. No block model has more than 16 faces, and `paint` fails if one does.
+The Sporecaster's turning pod and the pool's surface are drawn by `render.clj` and are not in that count. A plant
+looks at whoever plants it, though only the Supperbell has a face to show for it.
+
+The textures and `models/block` are written by `paint`, so change them there. `models/item` is edited by hand.
+
+## Commands
+
+Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
+
+| Task | Use |
+|---|---|
+| `runClient` | Play it. The blocks are in the Natural Blocks creative tab. |
+| `testRules` | The mana rules and the shape of the Allbough, without Minecraft: a few seconds |
+| `checkClojure` | Loads every namespace against the real game: typos, reflection |
+| `runGameTest` | The garden in a real server |
+| `runClientGameTest` | Plants and aims by hand in the real client, takes photos, reopens the world. Then visits the Allbough and times it |
+| `runPackagedGarden` | The same, from the packaged jar |
+| `paint` | Redraws every texture, icon and block model from `art/paint.clj` |
+| `build` | The jar, in `build/libs` |
+
+## Layout
+
+- `src/main/java/wildbloom/shell`: the Java shell. It holds no rules.
+- `rules.clj`: pure rules, `[kind state senses] -> [state effects]`
+- `infusions.clj`: what pools turn things into
+- `world.clj`: senses the level, flies the bursts and carries out effects
+- `twig.clj`: the Dowsing Twig
+- `canopy.clj`, `allbough.clj`: the shape of the Allbough, and the place itself
+- `client/wisp.clj`, `client/render.clj`: how things move and glow
+- `client/sky.clj`, `client/skybox.clj`, `shaders/core/allbough_sky.*`: the Allbough's sky
+- `src/dev`: the REPL, never shipped
+- `art/paint.clj`, `art/sky.clj`, `art/kit.clj`: the look of everything, and the tools it is drawn with
+
+## The live REPL
+
+In development the game listens on `localhost:7888`. Change the world only on the server thread:
+
+```clojure
+(require 'wildbloom.dev 'wildbloom.world)
+(wildbloom.dev/on-server
+  (.setData (wildbloom.world/living-at (.overworld @wildbloom.dev/server) [0 -59 0]) {:mana 9999} true))
+```
+
+Off that thread Minecraft reports every block entity as missing. When you redefine a function that has a
+`^double` or `^long` return hint, keep the hint, or its compiled callers will fail.

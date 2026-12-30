@@ -1,0 +1,21 @@
+{
+	"variants": {
+		"": [
+			{
+				"model": "wildbloom:block/pale_greenleaf"
+			},
+			{
+				"model": "wildbloom:block/pale_greenleaf",
+				"y": 90
+			},
+			{
+				"model": "wildbloom:block/pale_greenleaf",
+				"y": 180
+			},
+			{
+				"model": "wildbloom:block/pale_greenleaf",
+				"y": 270
+			}
+		]
+	}
+}

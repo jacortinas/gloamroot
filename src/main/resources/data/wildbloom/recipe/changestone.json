@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"M": "minecraft:mossy_cobblestone",
+		"S": "wildbloom:dewsteel_ingot",
+		"G": "minecraft:gold_ingot",
+		"P": "wildbloom:dewpearl"
+	},
+	"pattern": [
+		"MSM",
+		"GPG",
+		"MSM"
+	],
+	"result": {
+		"id": "wildbloom:changestone"
+	}
+}
