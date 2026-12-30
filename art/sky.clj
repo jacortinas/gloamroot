@@ -5,8 +5,8 @@
            (java.io File)
            (javax.imageio ImageIO)))
 
-(load-file "src/client/clojure/wildbloom/client/skybox.clj")
-(alias 'box 'wildbloom.client.skybox)
+(load-file "src/client/clojure/gloamroot/client/skybox.clj")
+(alias 'box 'gloamroot.client.skybox)
 (set! *unchecked-math* true)
 
 (def chance (java.util.Random. 20261230))
@@ -173,7 +173,7 @@
 (let [side  box/side
       img   (BufferedImage. (* side box/columns) (* side box/rows) BufferedImage/TYPE_INT_ARGB)
       rows  (for [face box/faces y (range side)] [face y])
-      out   (File. "src/main/resources/assets/wildbloom/textures/environment/allbough.png")
+      out   (File. "src/main/resources/assets/gloamroot/textures/environment/allbough.png")
       drawn (doall (pmap (fn [[face y]]
                            (let [v (- 1.0 (/ (* 2.0 (+ y 0.5)) side))]
                              (mapv (fn [x] (let [[a b c] (norm (box/point face (- (/ (* 2.0 (+ x 0.5)) side) 1.0) v))] (tangle a b c)))

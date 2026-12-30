@@ -1,8 +1,0 @@
-{
-	"parent": "minecraft:block/block",
-	"textures": {"particle": "wildbloom:block/changestone_stone", "changestone_stone": "wildbloom:block/changestone_stone", "changestone_star": "wildbloom:block/changestone_star"},
-	"elements": [
-		{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"up": {"texture": "#changestone_stone", "uv": [0, 0, 16, 16]}, "down": {"texture": "#changestone_stone", "uv": [0, 0, 16, 16]}, "south": {"texture": "#changestone_stone", "uv": [0, 0, 16, 16]}, "north": {"texture": "#changestone_stone", "uv": [0, 0, 16, 16]}, "east": {"texture": "#changestone_stone", "uv": [0, 0, 16, 16]}, "west": {"texture": "#changestone_stone", "uv": [0, 0, 16, 16]}}},
-		{"from": [-0.04, -0.04, -0.04], "to": [16.04, 16.04, 16.04], "faces": {"up": {"texture": "#changestone_star", "uv": [0, 0, 16, 16]}, "down": {"texture": "#changestone_star", "uv": [0, 0, 16, 16]}, "south": {"texture": "#changestone_star", "uv": [0, 0, 16, 16]}, "north": {"texture": "#changestone_star", "uv": [0, 0, 16, 16]}, "east": {"texture": "#changestone_star", "uv": [0, 0, 16, 16]}, "west": {"texture": "#changestone_star", "uv": [0, 0, 16, 16]}}, "light_emission": 15}
-	]
-}

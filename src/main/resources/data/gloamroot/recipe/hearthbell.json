@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:poppy",
+		"minecraft:furnace",
+		"gloamroot:dewsteel_ingot"
+	],
+	"result": {
+		"id": "gloamroot:hearthbell"
+	}
+}

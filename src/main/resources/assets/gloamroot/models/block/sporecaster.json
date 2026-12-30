@@ -1,0 +1,10 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/sporecaster_roots", "sporecaster_roots": "gloamroot:block/sporecaster_roots", "sporecaster_moss": "gloamroot:block/sporecaster_moss"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#sporecaster_roots", "uv": [16, 0, 0, 16]}, "south": {"texture": "#sporecaster_roots", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#sporecaster_roots", "uv": [16, 0, 0, 16]}, "south": {"texture": "#sporecaster_roots", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [4, 0, 4], "to": [12, 2, 12], "faces": {"up": {"texture": "#sporecaster_moss", "uv": [0, 0, 8, 8]}, "down": {"texture": "#sporecaster_moss", "uv": [0, 0, 8, 8]}, "south": {"texture": "#sporecaster_moss", "uv": [0, 0, 8, 2]}, "north": {"texture": "#sporecaster_moss", "uv": [0, 0, 8, 2]}, "east": {"texture": "#sporecaster_moss", "uv": [0, 0, 8, 2]}, "west": {"texture": "#sporecaster_moss", "uv": [0, 0, 8, 2]}}}
+	]
+}

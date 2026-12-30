@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:block",
+	"pools": [
+		{
+			"condition": {
+				"type": "minecraft:survives_explosion"
+			},
+			"entries": [
+				{
+					"type": "minecraft:item",
+					"name": "gloamroot:emberbell"
+				}
+			],
+			"rolls": 1
+		}
+	],
+	"random_sequence": "gloamroot:blocks/emberbell"
+}

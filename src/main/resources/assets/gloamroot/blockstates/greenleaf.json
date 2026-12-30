@@ -1,0 +1,21 @@
+{
+	"variants": {
+		"": [
+			{
+				"model": "gloamroot:block/greenleaf"
+			},
+			{
+				"model": "gloamroot:block/greenleaf",
+				"y": 90
+			},
+			{
+				"model": "gloamroot:block/greenleaf",
+				"y": 180
+			},
+			{
+				"model": "gloamroot:block/greenleaf",
+				"y": 270
+			}
+		]
+	}
+}

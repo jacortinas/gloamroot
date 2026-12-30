@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:allium",
+		"#minecraft:coals",
+		"minecraft:glowstone_dust"
+	],
+	"result": {
+		"id": "gloamroot:emberbell"
+	}
+}

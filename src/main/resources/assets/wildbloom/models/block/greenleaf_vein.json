@@ -1,7 +1,0 @@
-{
-	"parent": "minecraft:block/block",
-	"textures": {"particle": "wildbloom:block/greenleaf_vein", "greenleaf_vein": "wildbloom:block/greenleaf_vein"},
-	"elements": [
-		{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"up": {"texture": "#greenleaf_vein", "uv": [0, 0, 16, 16]}, "down": {"texture": "#greenleaf_vein", "uv": [0, 0, 16, 16]}, "south": {"texture": "#greenleaf_vein", "uv": [0, 0, 16, 16]}, "north": {"texture": "#greenleaf_vein", "uv": [0, 0, 16, 16]}, "east": {"texture": "#greenleaf_vein", "uv": [0, 0, 16, 16]}, "west": {"texture": "#greenleaf_vein", "uv": [0, 0, 16, 16]}}, "light_emission": 9}
-	]
-}

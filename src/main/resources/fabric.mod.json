@@ -1,16 +1,16 @@
 {
 	"schemaVersion": 1,
-	"id": "wildbloom",
+	"id": "gloamroot",
 	"version": "${version}",
-	"name": "Wildbloom",
+	"name": "Gloamroot",
 	"description": "Magic you grow. Flowers make mana, pools hold it, flowers spend it. No menus.",
 	"license": "All-Rights-Reserved",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["wildbloom.shell.WildbloomMod"],
-		"client": ["wildbloom.shell.client.WildbloomClient"]
+		"main": ["gloamroot.shell.GloamrootMod"],
+		"client": ["gloamroot.shell.client.GloamrootClient"]
 	},
-	"accessWidener": "wildbloom.classtweaker",
+	"accessWidener": "gloamroot.classtweaker",
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.4.1",

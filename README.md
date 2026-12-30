@@ -1,4 +1,4 @@
-# Wildbloom (working title)
+# Gloamroot
 
 A magic mod you grow. Fabric, Minecraft 26.4.1, written in Clojure over a thin Java shell. No menus.
 
@@ -91,7 +91,7 @@ Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
 
 ## Layout
 
-- `src/main/java/wildbloom/shell`: the Java shell. It holds no rules.
+- `src/main/java/gloamroot/shell`: the Java shell. It holds no rules.
 - `rules.clj`: pure rules, `[kind state senses] -> [state effects]`
 - `infusions.clj`: what pools turn things into
 - `world.clj`: senses the level, flies the bursts and carries out effects
@@ -107,9 +107,9 @@ Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
 In development the game listens on `localhost:7888`. Change the world only on the server thread:
 
 ```clojure
-(require 'wildbloom.dev 'wildbloom.world)
-(wildbloom.dev/on-server
-  (.setData (wildbloom.world/living-at (.overworld @wildbloom.dev/server) [0 -59 0]) {:mana 9999} true))
+(require 'gloamroot.dev 'gloamroot.world)
+(gloamroot.dev/on-server
+  (.setData (gloamroot.world/living-at (.overworld @gloamroot.dev/server) [0 -59 0]) {:mana 9999} true))
 ```
 
 Off that thread Minecraft reports every block entity as missing. When you redefine a function that has a

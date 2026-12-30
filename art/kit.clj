@@ -143,7 +143,7 @@
 
 (defn- model [elements]
   (let [used (distinct (map #(subs (:texture %) 1) (mapcat (comp vals :faces) elements)))
-        path #(str "wildbloom:block/" %)]
+        path #(str "gloamroot:block/" %)]
     (str "{\n\t\"parent\": \"minecraft:block/block\",\n"
          (when (some :flat elements) "\t\"ambientocclusion\": false,\n")
          "\t\"textures\": "

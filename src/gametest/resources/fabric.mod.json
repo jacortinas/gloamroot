@@ -1,11 +1,11 @@
 {
 	"schemaVersion": 1,
-	"id": "wildbloom-test",
+	"id": "gloamroot-test",
 	"version": "1.0.0",
-	"name": "Wildbloom tests",
+	"name": "Gloamroot tests",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-gametest": ["wildbloom.test.GardenTest"],
-		"fabric-client-gametest": ["wildbloom.test.GardenPhotos", "wildbloom.test.AllboughPhotos"]
+		"fabric-gametest": ["gloamroot.test.GardenTest"],
+		"fabric-client-gametest": ["gloamroot.test.GardenPhotos", "gloamroot.test.AllboughPhotos"]
 	}
 }

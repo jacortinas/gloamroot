@@ -352,5 +352,5 @@
   (cube "pale_greenleaf" 0 (skin 42 [0x267050 0x328A5E 0x429E6C 0x56B47C]))
   (cube "greenleaf_vein" 9 (skin 43 [0x7CD698 0x9CEAB0 0xBCF8C8 0xDCFFE0])))
 
-(write! "src/main/resources/assets/wildbloom/")
+(write! "src/main/resources/assets/gloamroot/")
 (load-file "art/sky.clj")

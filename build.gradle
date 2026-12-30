@@ -12,10 +12,10 @@ repositories {
 
 loom {
 	splitEnvironmentSourceSets()
-	accessWidenerPath = file('src/main/resources/wildbloom.classtweaker')
+	accessWidenerPath = file('src/main/resources/gloamroot.classtweaker')
 
 	mods {
-		"wildbloom" {
+		"gloamroot" {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
@@ -35,7 +35,7 @@ configurations {
 fabricApi {
 	configureTests {
 		createSourceSet = true
-		modId = "wildbloom-test"
+		modId = "gloamroot-test"
 		enableGameTests = true
 		enableClientGameTests = true
 		// `eula = true` would accept Minecraft's EULA. That is the developer's call, so it is not set.
@@ -69,7 +69,7 @@ tasks.register('testRules', JavaExec) {
 	group = 'verification'
 	classpath = configurations.cljTest + files('src/main/clojure', 'src/test/clojure')
 	mainClass = 'clojure.main'
-	args '-e', "(require 'wildbloom.rules-test 'wildbloom.canopy-test) (let [{:keys [fail error]} (clojure.test/run-tests 'wildbloom.rules-test 'wildbloom.canopy-test)] (shutdown-agents) (System/exit (if (zero? (+ fail error)) 0 1)))"
+	args '-e', "(require 'gloamroot.rules-test 'gloamroot.canopy-test) (let [{:keys [fail error]} (clojure.test/run-tests 'gloamroot.rules-test 'gloamroot.canopy-test)] (shutdown-agents) (System/exit (if (zero? (+ fail error)) 0 1)))"
 }
 
 // Loads every namespace against the real game, so typos and reflection show up without starting it.
@@ -78,7 +78,7 @@ tasks.register('checkClojure', JavaExec) {
 	classpath = sourceSets.client.runtimeClasspath
 	mainClass = 'clojure.main'
 	// Some of Minecraft's classes will not load until its registries are up, as they are in the real game.
-	args '-e', "(net.minecraft.SharedConstants/tryDetectVersion) (net.minecraft.server.Bootstrap/bootStrap) (run! require '[wildbloom.registry wildbloom.world wildbloom.twig wildbloom.allbough wildbloom.core wildbloom.dev wildbloom.client.wisp wildbloom.client.render wildbloom.client.sky])"
+	args '-e', "(net.minecraft.SharedConstants/tryDetectVersion) (net.minecraft.server.Bootstrap/bootStrap) (run! require '[gloamroot.registry gloamroot.world gloamroot.twig gloamroot.allbough gloamroot.core gloamroot.dev gloamroot.client.wisp gloamroot.client.render gloamroot.client.sky])"
 }
 
 processResources {

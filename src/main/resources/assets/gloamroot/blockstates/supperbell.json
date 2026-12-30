@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"facing=south": { "model": "gloamroot:block/supperbell" },
+		"facing=west": { "model": "gloamroot:block/supperbell", "y": 90 },
+		"facing=north": { "model": "gloamroot:block/supperbell", "y": 180 },
+		"facing=east": { "model": "gloamroot:block/supperbell", "y": 270 }
+	}
+}
