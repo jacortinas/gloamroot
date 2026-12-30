@@ -57,7 +57,7 @@
   "A full Sporecaster at one spot, aimed at another."
   [^GameTestHelper h ^BlockPos pos ^BlockPos target mana]
   (put! h pos :sporecaster)
-  (.setData (living h pos) {:mana mana} true)
+  (.remember (living h pos) {:mana mana} true)
   (let [[x y z] (real h target)]
     (world/aim-at! (.getLevel h) (real h pos) [(+ x 0.5) (+ y 0.3) (+ z 0.5)])))
 
@@ -134,7 +134,7 @@
   (let [caster (at 1 1 1) pool (at 5 1 1)]
     (ground! h)
     (put! h pool :stillpool)
-    (.setData (living h pool) {:mana 10000} true)
+    (.remember (living h pool) {:mana 10000} true)
     (caster! h caster pool 500)
     (.runAfterDelay h 40 (fn [] (.assertTrue h (= 500 (mana h caster)) "nothing should be fired at a full pool") (.succeed h)))))
 
@@ -167,7 +167,7 @@
   (let [flower (at 2 1 2) crop (at 4 1 2) pool (at 5 1 5)]
     (ground! h)
     (put! h pool :stillpool)
-    (.setData (living h pool) {:mana 1000} true)
+    (.remember (living h pool) {:mana 1000} true)
     (put! h flower :rainbell)
     (wheat! h crop)
     (until h "the wheat should ripen and the pool should have paid for it"
@@ -205,7 +205,7 @@
 
 (defn- pool! [^GameTestHelper h pos mana]
   (put! h pos :stillpool)
-  (.setData (living h pos) {:mana mana} true))
+  (.remember (living h pos) {:mana mana} true))
 
 (defn iron-becomes-dewsteel [^GameTestHelper h]
   (let [pool (at 3 1 3)]
@@ -470,7 +470,7 @@
   (let [basin (at 3 1 3)]
     (ground! h)
     (.setBlock h basin (copper-state :copper_basin 3 false))
-    (.setData (living h basin) {:mana 2600} true)
+    (.remember (living h basin) {:mana 2600} true)
     (drop! h (at 3 2 3) Items/IRON_INGOT 1)
     (.runAfterDelay h 60 (fn []
                            (.assertTrue h (= {"minecraft:iron_ingot" 1} (lying h basin)) "even the oldest full basin should fall short")
@@ -484,7 +484,7 @@
         axe   (ItemStack. Items/IRON_AXE)]
     (ground! h)
     (put! h pos :copper_basin)
-    (.setData (living h pos) {:mana 2000} true)
+    (.remember (living h pos) {:mana 2000} true)
     (.assertTrue h (= 1 (.getCount (use-item! h pos (ItemStack. Items/HONEYCOMB 2)))) "wax should use one honeycomb")
     (ages!)
     (.assertTrue h (= [0 true] (look)) "waxed copper should stay bright")
@@ -493,7 +493,7 @@
     (ages!)
     (.assertTrue h (= [3 false] (look)) "and then it should green")
     (.assertTrue h (= [:copper_basin_3 2000] [(.kind (living h pos)) (mana h pos)]) "keeping its mana")
-    (.setData (living h pos) {:mana 2600} true)
+    (.remember (living h pos) {:mana 2600} true)
     (use-item! h pos axe)
     (.assertTrue h (= [[2 false] 2400] [(look) (mana h pos)]) "scraped, it holds less")
     (.assertTrue h (= 2 (.getDamageValue axe)) "and the axe wears")
@@ -507,7 +507,7 @@
                 (.setBlock h pos (copper-state :copper_basin green waxed))
                 (.destroyBlock level (.absolutePos h pos) true)
                 (.getItem ^ItemEntity (first (.getEntitiesOfClass level ItemEntity (.inflate (AABB. (.absolutePos h pos)) 0.6)))))]
-    (.assertTrue h (ItemStack/isSameItemSameComponents fresh (falls (at 1 1 1) 0 false)) "a bright one should stack with a new one")
+    (.assertTrue h (ItemStack/isSameItemSameComponents fresh ^ItemStack (falls (at 1 1 1) 0 false)) "a bright one should stack with a new one")
     (let [^ItemStack old (falls (at 5 1 5) 2 true)]
       (.assertTrue h (= (copper-state :copper_basin 2 true)
                         (.apply ^BlockItemStateProperties (.get old DataComponents/BLOCK_STATE) (copper-state :copper_basin 0 false)))
@@ -520,7 +520,7 @@
     (put! h pos :stillpool)
     (let [pool     (living h pos)
           registry (.registryAccess (.getLevel h))]
-      (.setData pool state true)
+      (.remember pool state true)
       (let [copy (BlockEntity/loadStatic (.getBlockPos pool) (.getBlockState pool)
                                          (.saveWithFullMetadata pool registry) registry)]
         (.assertTrue h (= state (.data ^LivingBlockEntity copy)) "a reloaded pool should remember its mana")
@@ -533,7 +533,7 @@
     (ground! h)
     (put! h pool :stillpool)
     (put! h caster :sporecaster)
-    (.setData (living h caster) {:mana 160} true)
+    (.remember (living h caster) {:mana 160} true)
     (until h "it should still fire, and hit the pool to its north" #(= 160 (mana h pool)))))
 
 (def spoiled

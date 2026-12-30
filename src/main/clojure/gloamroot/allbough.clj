@@ -1,13 +1,11 @@
 (ns gloamroot.allbough
   "The Allbough as a place in Minecraft: laying its blocks, coming and going, and being safe there."
   (:require [gloamroot.canopy :as canopy]
+            [gloamroot.loader :as loader]
             [gloamroot.registry :as registry])
-  (:import (com.mojang.brigadier Command)
+  (:import (com.mojang.brigadier Command CommandDispatcher)
            (com.mojang.brigadier.builder LiteralArgumentBuilder)
            (java.util EnumSet Set)
-           (net.fabricmc.fabric.api.command.v2 CommandRegistrationCallback)
-           (net.fabricmc.fabric.api.entity.event.v1 ServerLivingEntityEvents ServerLivingEntityEvents$AllowDamage)
-           (net.fabricmc.fabric.api.event.lifecycle.v1 ServerTickEvents ServerTickEvents$EndLevelTick)
            (net.minecraft.commands CommandSourceStack Commands)
            (net.minecraft.core Registry)
            (net.minecraft.core.registries BuiltInRegistries Registries)
@@ -15,6 +13,8 @@
            (net.minecraft.server.level ServerLevel ServerPlayer)
            (net.minecraft.server.permissions PermissionCheck$Require Permissions)
            (net.minecraft.tags DamageTypeTags)
+           (net.minecraft.world.damagesource DamageSource)
+           (net.minecraft.world.entity Entity)
            (net.minecraft.world.level Level)
            (net.minecraft.world.level.block Block Blocks)
            (net.minecraft.world.level.block.state BlockState)
@@ -119,14 +119,8 @@
 
 (defn register! []
   (Registry/register BuiltInRegistries/CHUNK_GENERATOR (registry/id "canopy") CanopyGenerator/CODEC)
-  (.register CommandRegistrationCallback/EVENT
-             (reify CommandRegistrationCallback
-               (register [_ dispatcher _ _] (.register dispatcher (command)))))
-  (.register ServerLivingEntityEvents/ALLOW_DAMAGE
-             (reify ServerLivingEntityEvents$AllowDamage
-               ;; Nobody is hurt by falling here. The tree is kind.
-               (allowDamage [_ entity source _]
-                 (not (and (here? (.level entity)) (.is source DamageTypeTags/IS_FALL))))))
-  (.register ServerTickEvents/END_LEVEL_TICK
-             (reify ServerTickEvents$EndLevelTick
-               (onEndTick [_ level] (when (here? level) (catch! level))))))
+  (loader/on-commands! (fn [^CommandDispatcher dispatcher] (.register dispatcher (command))))
+  ;; Nobody is hurt by falling here. The tree is kind.
+  (loader/refuse-damage! (fn [^Entity entity ^DamageSource source]
+                           (and (here? (.level entity)) (.is source DamageTypeTags/IS_FALL))))
+  (loader/after-level-tick! (fn [level] (when (here? level) (catch! level)))))

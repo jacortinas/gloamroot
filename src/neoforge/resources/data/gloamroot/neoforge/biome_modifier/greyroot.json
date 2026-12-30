@@ -1,0 +1,6 @@
+{
+	"type": "neoforge:add_features",
+	"biomes": "#gloamroot:grows_greyroot",
+	"features": "gloamroot:greyroot",
+	"step": "vegetal_decoration"
+}

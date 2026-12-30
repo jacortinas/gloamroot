@@ -1,6 +1,6 @@
 # Gloamroot
 
-A magic mod you grow. Fabric, Minecraft 26.4.1, written in Clojure over a thin Java shell. No menus.
+A magic mod you grow. Fabric or NeoForge, Minecraft 26.4.1, written in Clojure over a thin Java shell. No menus.
 
 ## The loop
 
@@ -114,21 +114,41 @@ Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
 | `runClientGameTest` | Plants and aims by hand in the real client, takes photos, reopens the world. Then visits the Allbough and times it, and looks for wild plants in an ordinary world: `GLOAMROOT_SPOTS=20` searches 20 places, not 3 |
 | `runPackagedGarden` | The same, from the packaged jar |
 | `paint` | Redraws every texture, icon and block model from `art/paint.clj` |
-| `build` | The jar, in `build/libs` |
+| `build` | Both jars, in `build/libs`: `gloamroot-fabric` and `gloamroot-neoforge` |
+
+The tasks above that start the game start Fabric's. NeoForge's have names of their own, so that one command never starts two games:
+
+| Task | Use |
+|---|---|
+| `runNeoClient`, `runNeoServer` | Play it on NeoForge |
+| `runNeoGameTest` | The same garden tests as `runGameTest` |
+| `runNeoPackagedGarden` | Those tests beside the packaged jar, where only the jar brings Clojure |
+
+`runClientGameTest` leans on a Fabric tool, so nothing plays the NeoForge client by itself. Look at it by hand, or through the REPL.
 
 ## Layout
 
+- `src/main`, `src/client`: the mod. Nothing here may name Fabric or NeoForge.
+- `src/fabric`, `src/fabricClient`, `src/neoforge`: what differs. Each has its own `gloamroot.loader` and
+  `gloamroot.client.loader`, with the same functions, so the mod never knows which it got. Whatever one needs, give to both.
 - `src/main/java/gloamroot/shell`: the Java shell. It holds no rules.
 - `rules.clj`: pure rules, `[kind state senses] -> [state effects]`
 - `infusions.clj`: what pools turn things into
 - `world.clj`: senses the level, flies the bursts and carries out effects
 - `twig.clj`: the Dowsing Twig
-- `wild.clj`: how wild plants spread and grow back. Where they grow is data, in `data/gloamroot/worldgen`
+- `wild.clj`: how wild plants spread and grow back. Where they grow is data, in `data/gloamroot/worldgen`, and each loader
+  has a `biome_modifier` for every plant
 - `canopy.clj`, `allbough.clj`: the shape of the Allbough, and the place itself
 - `client/wisp.clj`, `client/render.clj`: how things move and glow
 - `client/sky.clj`, `client/skybox.clj`, `shaders/core/allbough_sky.*`: the Allbough's sky
 - `src/dev`: the REPL, never shipped
 - `art/paint.clj`, `art/sky.clj`, `art/kit.clj`: the look of everything, and the tools it is drawn with
+
+The root project is Fabric's build, and `neoforge/build.gradle` builds the same sources for NeoForge.
+
+**NeoForge adds methods to Minecraft's classes.** Where it adds one with a name we use, Clojure cannot tell them apart and guesses
+while the game runs. Heed any `Reflection warning` that `runNeoGameTest` prints. It is why a living block has `remember` and
+not `setData`.
 
 ## The live REPL
 
@@ -137,7 +157,7 @@ In development the game listens on `localhost:7888`. Change the world only on th
 ```clojure
 (require 'gloamroot.dev 'gloamroot.world)
 (gloamroot.dev/on-server
-  (.setData (gloamroot.world/living-at (.overworld @gloamroot.dev/server) [0 -59 0]) {:mana 9999} true))
+  (.remember (gloamroot.world/living-at (.overworld @gloamroot.dev/server) [0 -59 0]) {:mana 9999} true))
 ```
 
 Off that thread Minecraft reports every block entity as missing. When you redefine a function that has a

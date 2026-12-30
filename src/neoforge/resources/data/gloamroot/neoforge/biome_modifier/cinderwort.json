@@ -1,0 +1,6 @@
+{
+	"type": "neoforge:add_features",
+	"biomes": "#gloamroot:grows_cinderwort",
+	"features": "gloamroot:cinderwort",
+	"step": "vegetal_decoration"
+}

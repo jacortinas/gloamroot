@@ -1,9 +1,8 @@
 (ns gloamroot.twig
   "The Dowsing Twig. Touch a Sporecaster, then touch what it should aim at."
-  (:require [gloamroot.world :as world])
-  (:import (net.fabricmc.fabric.api.event.player UseBlockCallback)
-           (net.minecraft.server.level ServerLevel)
-           (net.minecraft.world InteractionResult)
+  (:require [gloamroot.loader :as loader]
+            [gloamroot.world :as world])
+  (:import (net.minecraft.server.level ServerLevel)
            (net.minecraft.world.entity.player Player)
            (net.minecraft.world.item Item)
            (net.minecraft.world.phys BlockHitResult Vec3)))
@@ -40,10 +39,8 @@
                                       :chosen))))
 
 (defn register! [^Item twig]
-  (.register UseBlockCallback/EVENT
-             (reify UseBlockCallback
-               (interact [_ player level hand hit]
-                 (if (or (.isSpectator player) (not (.is (.getItemInHand player hand) twig)))
-                   InteractionResult/PASS
-                   (do (when (instance? ServerLevel level) (touch! level player hit))
-                       InteractionResult/SUCCESS))))))
+  (loader/on-use-block!
+   (fn [^Player player level hand hit]
+     (when-not (or (.isSpectator player) (not (.is (.getItemInHand player hand) twig)))
+       (when (instance? ServerLevel level) (touch! level player hit))
+       true))))

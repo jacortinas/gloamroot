@@ -1,20 +1,18 @@
 (ns gloamroot.registry
   "Puts the blocks, their items and the wisp into Minecraft's registries."
-  (:require [gloamroot.rules :as rules]
+  (:require [gloamroot.loader :as loader]
+            [gloamroot.rules :as rules]
             [gloamroot.wild :as wild])
-  (:import (java.util.function ToIntFunction)
-           (net.fabricmc.fabric.api.creativetab.v1 CreativeModeTabEvents CreativeModeTabEvents$ModifyOutput
-                                                   FabricCreativeModeTabOutput)
-           (net.fabricmc.fabric.api.object.builder.v1.block.entity FabricBlockEntityTypeBuilder
-                                                                   FabricBlockEntityTypeBuilder$Factory)
+  (:import (java.util Set)
+           (java.util.function ToIntFunction)
            (net.minecraft.core Registry)
            (net.minecraft.core.component DataComponents)
            (net.minecraft.core.registries BuiltInRegistries Registries)
            (net.minecraft.resources Identifier ResourceKey)
-           (net.minecraft.world.item BlockItem CreativeModeTabs Item Item$Properties)
+           (net.minecraft.world.item BlockItem Item Item$Properties)
            (net.minecraft.world.item.component BlockItemStateProperties)
-           (net.minecraft.world.level ItemLike)
            (net.minecraft.world.level.block Block)
+           (net.minecraft.world.level.block.entity BlockEntityType BlockEntityType$BlockEntitySupplier)
            (net.minecraft.world.level.block.sounds BlockSoundSets)
            (net.minecraft.world.level.block.state BlockBehaviour$OffsetType BlockBehaviour$Properties)
            (net.minecraft.world.level.material PushReaction)
@@ -142,16 +140,13 @@
     (swap! blocks assoc kind (register-block! kind)))
   (register-things!)
   (set! LivingBlockEntity/type
-        (.build (FabricBlockEntityTypeBuilder/create
-                 (reify FabricBlockEntityTypeBuilder$Factory
-                   (create [_ pos state] (LivingBlockEntity. pos state)))
-                 (into-array Block (vals @blocks)))))
+        (BlockEntityType. (reify BlockEntityType$BlockEntitySupplier
+                            (create [_ pos state] (LivingBlockEntity. pos state)))
+                          ;; NeoForge has another constructor like this one.
+                          ^Set (set (vals @blocks))))
   (Registry/register BuiltInRegistries/BLOCK_ENTITY_TYPE (id "living") LivingBlockEntity/type)
   (Registry/register BuiltInRegistries/PARTICLE_TYPE (id "wisp") Wisp/TYPE)
-  (.register (CreativeModeTabEvents/modifyOutputEvent CreativeModeTabs/NATURAL_BLOCKS)
-             (reify CreativeModeTabEvents$ModifyOutput
-               (modifyOutput [_ output]
-                 (doseq [^ItemLike thing (concat (map @items (concat (keys wild/flowers) ["greyroot"]))
-                                                (vals @blocks) (map @items ["changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig"
-                                                                             "greenleaf" "pale_greenleaf" "greenleaf_vein"]))]
-                   (.accept ^FabricCreativeModeTabOutput output thing))))))
+  (loader/add-to-natural-blocks!
+   (concat (map @items (concat (keys wild/flowers) ["greyroot"]))
+           (vals @blocks)
+           (map @items ["changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig" "greenleaf" "pale_greenleaf" "greenleaf_vein"]))))

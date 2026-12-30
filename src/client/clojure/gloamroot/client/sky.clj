@@ -5,6 +5,7 @@
   another picture, box and shader, and everywhere else it gets its own back. The picture is the leaves and branches. The shader,
   allbough_sky.fsh, draws the void wherever the picture is clear, and moves it."
   (:require [gloamroot.allbough :as allbough]
+            [gloamroot.client.loader :as loader]
             [gloamroot.client.skybox :as skybox]
             [gloamroot.registry :as registry])
   (:import (com.mojang.blaze3d.pipeline RenderPipeline RenderPipeline$Snippet)
@@ -13,10 +14,9 @@
            (com.mojang.renderpearl.api.buffers GpuBuffer)
            (com.mojang.renderpearl.api.pipeline BlendFunction ColorTargetState PrimitiveTopology)
            (java.util.function BiFunction Supplier)
-           (net.fabricmc.fabric.api.client.rendering.v1.level LevelExtractionContext LevelExtractionEvents$EndExtraction
-                                                              LevelRenderEvents)
            (net.minecraft.client Minecraft)
            (net.minecraft.client.renderer BindGroupLayouts SkyRenderer SkyRenderer$SkyElement)
+           (net.minecraft.client.renderer.state.level LevelRenderState)
            (net.minecraft.client.renderer.pipeline RenderPipelines RenderPipelines$SkyParameters)
            (net.minecraft.resources Identifier)
            (net.minecraft.world.level.dimension DimensionType$Skybox)))
@@ -72,13 +72,10 @@
     (set! (.-endSkyTexture sky) their-texture)
     (.close buffer)))
 
-(defn- prepare! [^LevelExtractionContext context]
-  (let [sky (.skyRenderer (.levelRenderer context))]
-    (if (and sky (allbough/here? (.level context)))
-      (do (when-not (identical? sky (:sky @wardrobe)) (undress!) (dress! sky))
-          (set! (.-skybox (.-skyRenderState (.levelState context))) DimensionType$Skybox/END))
-      (undress!))))
+(defn- prepare! [sky level ^LevelRenderState seen]
+  (if (and sky (allbough/here? level))
+    (do (when-not (identical? sky (:sky @wardrobe)) (undress!) (dress! sky))
+        (set! (.-skybox (.-skyRenderState seen)) DimensionType$Skybox/END))
+    (undress!)))
 
-(defn register! []
-  (.register LevelRenderEvents/END_EXTRACTION
-             (reify LevelExtractionEvents$EndExtraction (endExtraction [_ context] (prepare! context)))))
+(defn register! [] (loader/on-extraction! prepare!))

@@ -8,7 +8,7 @@ public final class GloamrootMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		long start = System.nanoTime();
-		Clj.fn("gloamroot.core", "init").invoke();
+		Clj.call("gloamroot.core", "init");
 		LoggerFactory.getLogger("gloamroot").info("Clojure started and loaded in {} ms", (System.nanoTime() - start) / 1_000_000);
 	}
 }

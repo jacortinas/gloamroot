@@ -1,0 +1,6 @@
+{
+	"type": "neoforge:add_features",
+	"biomes": "#gloamroot:grows_rillstar",
+	"features": "gloamroot:rillstar",
+	"step": "vegetal_decoration"
+}

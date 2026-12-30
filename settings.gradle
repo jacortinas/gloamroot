@@ -9,3 +9,6 @@ pluginManagement {
 }
 
 rootProject.name = 'gloamroot'
+
+// The root project is the Fabric build. This one builds the same sources for NeoForge.
+include 'neoforge'

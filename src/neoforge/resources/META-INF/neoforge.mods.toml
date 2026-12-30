@@ -1,0 +1,23 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "All-Rights-Reserved"
+
+[[mods]]
+modId = "gloamroot"
+version = "${version}"
+displayName = "Gloamroot"
+description = "Magic you grow. Flowers make mana, pools hold it, flowers spend it. No menus."
+
+[[dependencies.gloamroot]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.gloamroot]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version},26.5)"
+ordering = "NONE"
+side = "BOTH"

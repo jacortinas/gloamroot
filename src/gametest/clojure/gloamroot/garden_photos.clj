@@ -47,7 +47,7 @@
                 (reify FailableConsumer
                   (accept [_ server]
                     (let [e (world/living-at (.overworld ^MinecraftServer server) pos)]
-                      (.setData e (assoc (.data e) :mana amount) true))))))
+                      (.remember e (assoc (.data e) :mana amount) true))))))
 
 (defn- lands-at [^TestSingleplayerContext game]
   (.computeOnServer (.getServer game)

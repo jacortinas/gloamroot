@@ -1,0 +1,61 @@
+(ns gloamroot.loader
+  "Everything the mod asks of its mod loader. This is NeoForge's; Fabric has its own, with the same functions."
+  (:import (java.util.function Consumer)
+           (net.minecraft.server.level ServerLevel)
+           (net.minecraft.world InteractionResult)
+           (net.minecraft.world.item CreativeModeTabs)
+           (net.minecraft.world.level ItemLike)
+           (net.neoforged.bus.api IEventBus)
+           (net.neoforged.fml ModLoadingContext)
+           (net.neoforged.fml.loading FMLEnvironment)
+           (net.neoforged.neoforge.common NeoForge)
+           (net.neoforged.neoforge.event BuildCreativeModeTabContentsEvent RegisterCommandsEvent)
+           (net.neoforged.neoforge.event.entity.living LivingIncomingDamageEvent)
+           (net.neoforged.neoforge.event.entity.player PlayerInteractEvent$RightClickBlock)
+           (net.neoforged.neoforge.event.server ServerStartedEvent ServerStoppedEvent)
+           (net.neoforged.neoforge.event.tick LevelTickEvent$Post)))
+
+(set! *warn-on-reflection* true)
+
+(defn- listen! [^IEventBus bus ^Class event f]
+  (.addListener bus event (reify Consumer (accept [_ e] (f e)))))
+
+(defn- in-game! "For what happens while the game is played." [event f] (listen! NeoForge/EVENT_BUS event f))
+
+(defn- in-loading! "For what happens to this mod alone, while the game starts." [event f]
+  (listen! (.getEventBus (.getActiveContainer (ModLoadingContext/get))) event f))
+
+(defn development? [] (not (FMLEnvironment/isProduction)))
+
+(defn add-to-natural-blocks! "Puts things at the end of the Natural Blocks tab." [things]
+  (in-loading! BuildCreativeModeTabContentsEvent
+               (fn [^BuildCreativeModeTabContentsEvent e]
+                 (when (= CreativeModeTabs/NATURAL_BLOCKS (.getTabKey e))
+                   (doseq [^ItemLike thing things] (.accept e thing))))))
+
+(defn on-use-block!
+  "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did."
+  [f]
+  (in-game! PlayerInteractEvent$RightClickBlock
+            (fn [^PlayerInteractEvent$RightClickBlock e]
+              (when (f (.getEntity e) (.getLevel e) (.getHand e) (.getHitVec e))
+                (.setCancellationResult e InteractionResult/SUCCESS)
+                (.setCanceled e true)))))
+
+(defn on-commands! "Calls (f dispatcher) whenever a server gathers its commands." [f]
+  (in-game! RegisterCommandsEvent (fn [^RegisterCommandsEvent e] (f (.getDispatcher e)))))
+
+(defn refuse-damage! "Nothing is hurt while (f entity source) is true. Server side." [f]
+  (in-game! LivingIncomingDamageEvent
+            (fn [^LivingIncomingDamageEvent e]
+              (when (f (.getEntity e) (.getSource e)) (.setCanceled e true)))))
+
+(defn after-level-tick! "Calls (f level) at the end of each of a server level's ticks." [f]
+  (in-game! LevelTickEvent$Post
+            (fn [^LevelTickEvent$Post e]
+              ;; NeoForge tells of the client's levels too.
+              (when (instance? ServerLevel (.getLevel e)) (f (.getLevel e))))))
+
+(defn on-server! "Calls (started server), and (stopped) once it is gone." [started stopped]
+  (in-game! ServerStartedEvent (fn [^ServerStartedEvent e] (started (.getServer e))))
+  (in-game! ServerStoppedEvent (fn [_] (stopped))))

@@ -1,10 +1,9 @@
 (ns gloamroot.dev
   "Development only. A REPL inside the running game: connect to localhost:7888."
   (:require [nrepl.server :as nrepl]
-            [gloamroot.core :as core])
-  (:import (net.fabricmc.fabric.api.event.lifecycle.v1 ServerLifecycleEvents ServerLifecycleEvents$ServerStarted
-                                                       ServerLifecycleEvents$ServerStopped)
-           (net.minecraft.server MinecraftServer)))
+            [gloamroot.core :as core]
+            [gloamroot.loader :as loader])
+  (:import (net.minecraft.server MinecraftServer)))
 
 (defonce server (atom nil))
 
@@ -15,10 +14,7 @@
                    (reify java.util.function.Supplier (get [_#] ~@body)))))
 
 (defn start! []
-  (.register ServerLifecycleEvents/SERVER_STARTED
-             (reify ServerLifecycleEvents$ServerStarted (onServerStarted [_ s] (reset! server s))))
-  (.register ServerLifecycleEvents/SERVER_STOPPED
-             (reify ServerLifecycleEvents$ServerStopped (onServerStopped [_ _] (reset! server nil))))
+  (loader/on-server! #(reset! server %) #(reset! server nil))
   (try
     (let [{:keys [port]} (nrepl/start-server :bind "127.0.0.1" :port 7888)]
       (.info core/log "REPL listening on localhost:{}" port))

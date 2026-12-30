@@ -8,6 +8,10 @@ accessible	method	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEnt
 accessible	method	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	getSpeedMultiplier	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;)F
 accessible	method	net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	getTotalCookTime	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;)I
 
+# One kind of block entity serves every living block.
+extendable	class	net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier
+accessible	method	net/minecraft/world/level/block/entity/BlockEntityType	<init>	(Lnet/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V
+
 # The Allbough has a sky of its own. It borrows the End's way of drawing one, with another picture, box and shader.
 accessible	field	net/minecraft/client/renderer/SkyRenderer	endSkyBuffer	Lcom/mojang/renderpearl/api/buffers/GpuBuffer;
 mutable	field	net/minecraft/client/renderer/SkyRenderer	endSkyBuffer	Lcom/mojang/renderpearl/api/buffers/GpuBuffer;

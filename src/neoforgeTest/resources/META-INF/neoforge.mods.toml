@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "All-Rights-Reserved"
+
+[[mods]]
+modId = "gloamroot_test"
+version = "1.0.0"
+displayName = "Gloamroot tests"
+
+[[dependencies.gloamroot_test]]
+modId = "gloamroot"
+type = "required"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"

@@ -270,7 +270,7 @@
     (let [kind  (.kind e)
           state (.data e)
           cap   (long (get-in rules/kinds [kind :cap]))]
-      (.setData e (assoc state :mana (max 0 (min cap (long (f (rules/mana state)))))) true)
+      (.remember e (assoc state :mana (max 0 (min cap (long (f (rules/mana state)))))) true)
       (rules/fullness kind (.data e)))))
 
 (defmulti perform! (fn [_level _kind _pos [effect]] effect))
@@ -429,7 +429,7 @@
     (let [kind (.kind self)
           age  (- (.getGameTime level) (long born))
           hue  (color :sporecaster)
-          end! #(.setData self (dissoc (.data self) :shot) true)]
+          end! #(.remember self (dissoc (.data self) :shot) true)]
       (if-not (<= 0 age (rules/burst-lifetime kind))
         ;; Only possible if nobody was near enough to keep the garden running, or the world's clock was set back.
         ;; Take the mana back.
@@ -455,9 +455,9 @@
         state           (linked level pos before (get-in rules/kinds [kind :link]))
         [state effects] (rules/step kind state (sense level pos kind state))
         burning?        #(pos? (long (:burn % 0)))]
-    (.setData self state (or (= :pool (rules/role kind))
-                             (not= (:shot before) (:shot state))
-                             (not= (burning? before) (burning? state))))
+    (.remember self state (or (= :pool (rules/role kind))
+                              (not= (:shot before) (:shot state))
+                              (not= (burning? before) (burning? state))))
     (run! #(perform! level kind pos %) effects)))
 
 (defn tick [^Level level ^BlockPos block-pos ^LivingBlockEntity self]
@@ -480,7 +480,7 @@
   [level pos point]
   (when-let [self (living-at level pos)]
     (when-let [dir (rules/direction (middle pos) point)]
-      (.setData self (assoc (.data self) :aim dir) true)
+      (.remember self (assoc (.data self) :aim dir) true)
       (show-path level pos))))
 
 (defn greet
@@ -496,7 +496,7 @@
   (let [self (living-at level (pos-> block-pos))]
     (when (and planter (= :spreader (some-> self .kind rules/role)))
       (let [yaw (Math/toRadians (.getYRot planter))]
-        (.setData self (assoc (.data self) :aim [(- (Math/sin yaw)) 0.0 (Math/cos yaw)]) true)))))
+        (.remember self (assoc (.data self) :aim [(- (Math/sin yaw)) 0.0 (Math/cos yaw)]) true)))))
 
 ;; --- copper ---------------------------------------------------------------
 

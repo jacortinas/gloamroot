@@ -1,0 +1,110 @@
+plugins {
+	id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+// The same mod for NeoForge: the shared sources of the root project, and src/neoforge in place of src/fabric.
+def shared = rootProject.file('src')
+
+base {
+	archivesName = 'gloamroot-neoforge'
+}
+
+repositories {
+	mavenCentral()
+	maven {
+		name = 'Clojars'
+		url = 'https://repo.clojars.org'
+		content { includeGroup 'nrepl' }
+	}
+}
+
+sourceSets {
+	main {
+		java { srcDirs = ["$shared/main/java", "$shared/client/java", "$shared/neoforge/java"] }
+		resources {
+			srcDirs = ["$shared/main/resources", "$shared/main/clojure", "$shared/client/resources", "$shared/client/clojure",
+					"$shared/neoforge/resources", "$shared/neoforge/clojure"]
+		}
+	}
+	gametest {
+		java { srcDirs = ["$shared/neoforgeTest/java"] }
+		resources { srcDirs = ["$shared/neoforgeTest/resources", "$shared/neoforgeTest/clojure", "$shared/gametest/clojure"] }
+		compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+		runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+	}
+	// The tests again, beside the jar a player gets. Nothing else brings Clojure, so this shows that the jar does.
+	packaged {
+		java { srcDirs = [] }
+		resources { srcDirs = [] }
+		runtimeClasspath = sourceSets.gametest.output + files(tasks.named('jar')) + configurations.packagedRuntimeClasspath
+	}
+}
+
+neoForge {
+	version = project.neoforge_version
+	accessTransformers.from("$shared/neoforge/resources/META-INF/accesstransformer.cfg")
+	addModdingDependenciesTo(sourceSets.gametest)
+	addModdingDependenciesTo(sourceSets.packaged)
+
+	mods {
+		gloamroot { sourceSet sourceSets.main }
+		gloamroot_test { sourceSet sourceSets.gametest }
+	}
+
+	// Not called `client`: `./gradlew runClient` would then start both games at once.
+	runs {
+		neoClient {
+			client()
+			loadedMods = [mods.gloamroot]
+		}
+		neoServer {
+			server()
+			programArgument '--nogui'
+			loadedMods = [mods.gloamroot]
+		}
+		neoGameTest {
+			type = 'gameTestServer'
+			sourceSet = sourceSets.gametest
+			loadedMods = [mods.gloamroot, mods.gloamroot_test]
+		}
+		neoPackagedGarden {
+			type = 'gameTestServer'
+			sourceSet = sourceSets.packaged
+			loadedMods = [mods.gloamroot_test]
+		}
+	}
+}
+
+dependencies {
+	// `jarJar` is not transitive, so Clojure's own two dependencies are listed too.
+	jarJar(implementation("org.clojure:clojure:${project.clojure_version}"))
+	jarJar(implementation("org.clojure:spec.alpha:${project.spec_alpha_version}"))
+	jarJar(implementation("org.clojure:core.specs.alpha:${project.core_specs_alpha_version}"))
+
+	// Development only: the live REPL. Never shipped.
+	runtimeOnly "nrepl:nrepl:${project.nrepl_version}"
+	runtimeOnly files("$shared/dev/clojure")
+}
+
+processResources {
+	def values = [version: project.version, neoforge_version: project.neoforge_version, minecraft_version: project.minecraft_version]
+	inputs.properties(values)
+
+	filesMatching('META-INF/neoforge.mods.toml') {
+		expand values
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// Both jars land in build/libs.
+tasks.named('jar') {
+	destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
+}

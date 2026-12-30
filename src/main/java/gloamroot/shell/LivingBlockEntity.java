@@ -45,7 +45,7 @@ public class LivingBlockEntity extends BlockEntity {
 	}
 
 	/** @param sync whether players nearby need to see the change */
-	public void setData(Object next, boolean sync) {
+	public void remember(Object next, boolean sync) {
 		if (Objects.equals(data, next)) return;
 
 		data = next;
