@@ -39,6 +39,7 @@
   (let [ready {:mana 200 :aim [0 0 1]}
         fire  #(second (rules/step :sporecaster %1 {:target %2 :now 50}))]
     (is (= [[:fire]] (fire ready {:pos [0 0 5] :room 10})))
+    (is (= [0.0 0.0 -1.0] (-> (rules/step :sporecaster {:mana 160} {:target {:room 10} :now 50}) first :shot :dir)) "north, if never aimed")
     (is (= [] (fire ready {:pos [0 0 5] :room 0})))
     (is (= [] (fire ready nil)))
     (is (= [] (fire (assoc ready :mana 159) {:pos [0 0 5] :room 10})))
@@ -185,5 +186,23 @@
 
 (deftest memory-survives-the-save
   (let [state {:mana 120 :rest 2 :link [-3 64 12] :aim [0.6 0.8 0.0] :shot {:dir [0.6 0.8 0.0] :born 123456789012}}]
-    (is (= state (data/read (data/write state))))
-    (is (= {} (data/read "{}")))))
+    (is (= state (data/read :sporecaster (data/write state))))
+    (is (= {} (data/read :sporecaster "{}")))))
+
+(deftest every-plant-can-reload-what-it-wrote
+  (let [food     [{:id 1 :item "minecraft:bread" :count 1 :value 5}]
+        far-link (assoc link :pos [-30 64 12])
+        senses   {:fuel [coal] :food food :link far-link :crops [[2 0 2]] :roll 0.5 :now 77
+                  :furnaces [oven] :items [] :target far-link}]
+    (doseq [kind  (keys rules/kinds)
+            state (take 60 (iterate #(first (rules/step kind % senses)) {:mana 100 :aim [0.0 0.6 -0.8] :link [-30 64 12]}))]
+      (is (= state (data/read kind (data/write state))) (str kind)))))
+
+(deftest a-spoiled-memory-is-refused
+  (doseq [text ["" "nil" "[1 2 3]" "{:mana" "#=(+ 1 2)" "{:mana \"lots\"}" "{:mana -1}" "{:mana 1e400M}" "{:mana 99999999999999999999}"
+                "{:aim nil}" "{:aim [1.0]}" "{:aim [0.0 0.0 0.0]}" "{:aim [##NaN 0.0 1.0]}" "{:aim [##Inf 0.0 0.0]}"
+                "{:shot {}}" "{:shot {:dir nil, :born 1}}" "{:shot {:dir [0.0 0.0 1.0], :born -9223372036854775808}}"
+                "{:link [1 2]}" "{:link [1 2 99999999999]}" "{:chew 3}" "{:streak 8}" "{:foods [\"Not An Item\"]}"
+                (apply str (repeat 60000 "["))]]
+    (is (nil? (data/read :sporecaster text)) (subs text 0 (min 60 (count text)))))
+  (is (= {:mana 1000} (data/read :sporecaster "{:mana 5000, :stray 1}")) "no fuller than it can be, and nothing extra"))

@@ -355,6 +355,44 @@
         (.assertTrue h (= state (.data ^LivingBlockEntity copy)) "a reloaded pool should remember its mana")
         (.succeed h)))))
 
+(defn a-caster-nobody-aimed
+  "One set by a command or a structure has no planter to face like, so it faces north."
+  [^GameTestHelper h]
+  (let [caster (at 1 1 6) pool (at 1 1 1)]
+    (ground! h)
+    (put! h pool :stillpool)
+    (put! h caster :sporecaster)
+    (.setData (living h caster) {:mana 160} true)
+    (until h "it should still fire, and hit the pool to its north" #(= 160 (mana h pool)))))
+
+(def spoiled
+  "Saved text that should do no harm: a kind, and what its save says."
+  [[:sporecaster "{:mana 500, :aim [1.0]}"]
+   [:sporecaster "{:mana 0, :shot {:dir nil, :born 1}}"]
+   [:sporecaster "{:mana 0, :shot {:dir [0.0 0.0 1.0], :born 9000000000000000000}}"]
+   [:stillpool   "{:mana \"lots\"}"]
+   [:stillpool   "[1 2 3]"]
+   [:stillpool   "{:mana"]
+   [:rainbell    "{:link [1 2]}"]
+   [:supperbell  "{:chew 9}"]
+   [:supperbell  "{:chew 9, :foods [\"gone:pie\"]}"]])
+
+(defn a-spoiled-save-does-no-harm [^GameTestHelper h]
+  (ground! h)
+  (let [level (.getLevel h)
+        spots (map #(at (* 3 (mod % 3)) 1 (* 3 (quot % 3))) (range))]
+    (doseq [[[kind text] pos] (map vector spoiled spots)]
+      (put! h pos kind)
+      (let [self (living h pos)
+            tag  (doto (.saveWithFullMetadata self (.registryAccess level)) (.putString "data" text))
+            copy (BlockEntity/loadStatic (.getBlockPos self) (.getBlockState self) tag (.registryAccess level))]
+        (.assertTrue h (some? copy) (str text " should still load"))
+        (.setBlockEntity level copy)))
+    (.runAfterDelay h 40 (fn []
+                           (doseq [[[kind text] pos] (map vector spoiled spots)]
+                             (.assertTrue h (= kind (.kind (living h pos))) (str text " should leave the block standing")))
+                           (.succeed h)))))
+
 (defn rules-reload-live
   "What the REPL does: replace a function while the server runs, and the very next step uses it."
   [^GameTestHelper h]

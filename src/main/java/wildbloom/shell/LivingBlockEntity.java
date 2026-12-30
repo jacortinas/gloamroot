@@ -2,6 +2,8 @@ package wildbloom.shell;
 
 import java.util.Objects;
 
+import org.slf4j.LoggerFactory;
+
 import clojure.lang.IFn;
 import clojure.lang.PersistentArrayMap;
 
@@ -67,7 +69,12 @@ public class LivingBlockEntity extends BlockEntity {
 	@Override
 	protected void loadAdditional(ValueInput input) {
 		super.loadAdditional(input);
-		data = READ.invoke(input.getStringOr("data", "{}"));
+		data = READ.invoke(kind(), input.getStringOr("data", "{}"));
+
+		if (data == null) {
+			LoggerFactory.getLogger("wildbloom").warn("What {} at {} remembered makes no sense, so it starts afresh", kind(), worldPosition);
+			data = PersistentArrayMap.EMPTY;
+		}
 	}
 
 	@Override

@@ -200,14 +200,12 @@
   (when-let [e (living-at level pos)]
     {:pos pos :mana (rules/mana (.data e)) :room (rules/room (.kind e) (.data e))}))
 
-(defn- aim [state] (:aim state [0.0 0.0 -1.0]))
-
 (defn- sense [^Level level pos kind state]
   (let [{:keys [reach]} (rules/kinds kind)]
     (cond-> {:now (.getGameTime level) :roll (.nextDouble (.getRandom level))}
       (:link state)                                        (assoc :link (store-at level (:link state)))
       (and (= kind :emberbell) (rules/hungry? state))      (assoc :fuel (fuel level pos reach))
-      (and (= kind :sporecaster) (rules/loaded? state))    (assoc :target (some->> (landing level pos (aim state))
+      (and (= kind :sporecaster) (rules/loaded? state))    (assoc :target (some->> (landing level pos (rules/aim state))
                                                                                    (store-at level)))
       (= kind :stillpool)                                  (assoc :items (items-in level pos)
                                                                   :under (block-id level (update pos 1 dec)))
@@ -247,7 +245,7 @@
 (defn show-path
   "Lights up the line a burst would take: bright if it would land, red if it would not."
   [level pos]
-  (let [dir   (aim (.data (living-at level pos)))
+  (let [dir   (rules/aim (.data (living-at level pos)))
         lands (landing level pos dir)
         hue   (if lands (color :sporecaster) 0xFF5A4A)]
     (loop [age 0]
@@ -315,8 +313,11 @@
         (wisps level from (update from 1 + 0.35) 0xFF5A4A 1)))))
 
 (defn- crumbs! [^ServerLevel level [x y z] item n]
-  (.sendParticles level (ItemParticleOption. ParticleTypes/ITEM (item-named item))
-                  (double x) (double y) (double z) (int n) 0.12 0.08 0.12 0.04))
+  (let [item (item-named item)]
+    ;; Air, if it came from a mod that has since been removed. Air has no crumbs.
+    (when-not (= Items/AIR item)
+      (.sendParticles level (ItemParticleOption. ParticleTypes/ITEM item)
+                      (double x) (double y) (double z) (int n) 0.12 0.08 0.12 0.04))))
 
 (defmethod perform! :swallow [level kind pos [_ id n]]
   (when-let [from (take-item! level id n)]
@@ -369,7 +370,7 @@
 
 (defmethod perform! :fire [level kind pos _]
   (sound! level pos SoundEvents/AMETHYST_BLOCK_CHIME 0.9 1.5)
-  (splash level (mapv + pos (rules/burst-offset (aim (.data (living-at level pos))) 0)) (color kind) 5 0.5))
+  (splash level (mapv + pos (rules/burst-offset (rules/aim (.data (living-at level pos))) 0)) (color kind) 5 0.5))
 
 (defmethod perform! :take [level _kind pos [_ from amount]]
   (when-let [full (change-mana! level from #(- (long %) (long amount)))]
@@ -422,8 +423,9 @@
     (let [age  (- (.getGameTime level) (long born))
           hue  (color :sporecaster)
           end! #(.setData self (dissoc (.data self) :shot) true)]
-      (if (> age (long rules/burst-lifetime))
-        ;; Only possible if nobody was near enough to keep the garden running. Take the mana back.
+      (if-not (<= 0 age (long rules/burst-lifetime))
+        ;; Only possible if nobody was near enough to keep the garden running, or the world's clock was set back.
+        ;; Take the mana back.
         (do (end!) (change-mana! level pos #(+ (long %) (long (:load rules/burst)))))
         (let [[outcome where] (travel level pos dir age)]
           (case outcome

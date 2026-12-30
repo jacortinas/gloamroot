@@ -117,6 +117,16 @@ public final class GardenTest {
 		run("memory-survives-saving", helper);
 	}
 
+	@GameTest(maxTicks = 100, padding = 32)
+	public void aCasterNobodyAimed(GameTestHelper helper) {
+		run("a-caster-nobody-aimed", helper);
+	}
+
+	@GameTest(maxTicks = 100, padding = 32)
+	public void aSpoiledSaveDoesNoHarm(GameTestHelper helper) {
+		run("a-spoiled-save-does-no-harm", helper);
+	}
+
 	@GameTest(maxTicks = 20, padding = 32)
 	public void rulesReloadLive(GameTestHelper helper) {
 		run("rules-reload-live", helper);

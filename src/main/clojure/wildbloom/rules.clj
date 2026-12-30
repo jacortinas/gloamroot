@@ -81,6 +81,11 @@
   (let [d (+ (double (:muzzle burst)) (* (double (:speed burst)) (double age)))]
     (mapv #(+ 0.5 (* d (double %))) dir)))
 
+(defn aim
+  "Which way a caster faces: north, if nobody has turned it."
+  [state]
+  (:aim state [0.0 0.0 -1.0]))
+
 (defn direction
   "A unit vector from one point to another, or nil if they are the same."
   [from to]
@@ -196,7 +201,7 @@
   (if (and (loaded? state) target (pos? (long (:room target))))
     [(assoc state
             :mana (- (mana state) (long (:load burst)))
-            :shot {:dir (:aim state) :born now})
+            :shot {:dir (aim state) :born now})
      [[:fire]]]
     [state []]))
 
