@@ -1,0 +1,17 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/broomsedge_stalk", "broomsedge_stalk": "gloamroot:block/broomsedge_stalk", "broomsedge_bristles": "gloamroot:block/broomsedge_bristles", "broomsedge_seeds": "gloamroot:block/broomsedge_seeds"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#broomsedge_stalk", "uv": [16, 0, 0, 16]}, "south": {"texture": "#broomsedge_stalk", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#broomsedge_stalk", "uv": [16, 0, 0, 16]}, "south": {"texture": "#broomsedge_stalk", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [4.854, 6.6, 8.354], "to": [11.854, 15.6, 8.354], "rotation": {"origin": [8.354, 6.6, 8.354], "x": 34, "y": 45.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_bristles", "uv": [7, 0, 0, 9]}, "south": {"texture": "#broomsedge_bristles", "uv": [0, 0, 7, 9]}}, "shade_direction_override": "up"},
+		{"from": [4.854, 6.6, 7.646], "to": [11.854, 15.6, 7.646], "rotation": {"origin": [8.354, 6.6, 7.646], "x": 34, "y": 135.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_bristles", "uv": [7, 0, 0, 9]}, "south": {"texture": "#broomsedge_bristles", "uv": [0, 0, 7, 9]}}, "shade_direction_override": "up"},
+		{"from": [4.146, 6.6, 7.646], "to": [11.146, 15.6, 7.646], "rotation": {"origin": [7.646, 6.6, 7.646], "x": 34, "y": 225.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_bristles", "uv": [7, 0, 0, 9]}, "south": {"texture": "#broomsedge_bristles", "uv": [0, 0, 7, 9]}}, "shade_direction_override": "up"},
+		{"from": [4.146, 6.6, 8.354], "to": [11.146, 15.6, 8.354], "rotation": {"origin": [7.646, 6.6, 8.354], "x": 34, "y": 315.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_bristles", "uv": [7, 0, 0, 9]}, "south": {"texture": "#broomsedge_bristles", "uv": [0, 0, 7, 9]}}, "shade_direction_override": "up"},
+		{"from": [4.854, 6.6, 8.294], "to": [11.854, 15.6, 8.414], "rotation": {"origin": [8.354, 6.6, 8.354], "x": 34, "y": 45.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_seeds", "uv": [7, 0, 0, 9]}}, "light_emission": 11, "shade_direction_override": "up"},
+		{"from": [4.854, 6.6, 7.586], "to": [11.854, 15.6, 7.706], "rotation": {"origin": [8.354, 6.6, 7.646], "x": 34, "y": 135.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_seeds", "uv": [7, 0, 0, 9]}}, "light_emission": 11, "shade_direction_override": "up"},
+		{"from": [4.146, 6.6, 7.586], "to": [11.146, 15.6, 7.706], "rotation": {"origin": [7.646, 6.6, 7.646], "x": 34, "y": 225.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_seeds", "uv": [7, 0, 0, 9]}}, "light_emission": 11, "shade_direction_override": "up"},
+		{"from": [4.146, 6.6, 8.294], "to": [11.146, 15.6, 8.414], "rotation": {"origin": [7.646, 6.6, 8.354], "x": 34, "y": 315.0, "z": 0}, "faces": {"north": {"texture": "#broomsedge_seeds", "uv": [7, 0, 0, 9]}}, "light_emission": 11, "shade_direction_override": "up"}
+	]
+}

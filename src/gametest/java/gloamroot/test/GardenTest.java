@@ -98,8 +98,68 @@ public final class GardenTest {
 	}
 
 	@GameTest(maxTicks = 20, padding = 32)
-	public void infusionsNameRealItems(GameTestHelper helper) {
-		run("infusions-name-real-items", helper);
+	public void infusionsMakeSense(GameTestHelper helper) {
+		run("infusions-make-sense", helper);
+	}
+
+	@GameTest(maxTicks = 300, padding = 32)
+	public void hoppersFeedAPool(GameTestHelper helper) {
+		run("hoppers-feed-a-pool", helper);
+	}
+
+	@GameTest(maxTicks = 100, padding = 32)
+	public void aPoolRefusesWhatItCannotChange(GameTestHelper helper) {
+		run("a-pool-refuses-what-it-cannot-change", helper);
+	}
+
+	@GameTest(maxTicks = 100, padding = 32)
+	public void aHeapHoldsThePoolUp(GameTestHelper helper) {
+		run("a-heap-holds-the-pool-up", helper);
+	}
+
+	@GameTest(maxTicks = 300, padding = 32)
+	public void aPackCanAddInfusions(GameTestHelper helper) {
+		run("a-pack-can-add-infusions", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void aPoolKeepsWhatItHolds(GameTestHelper helper) {
+		run("a-pool-keeps-what-it-holds", helper);
+	}
+
+	@GameTest(maxTicks = 100, padding = 32)
+	public void pipesFeedAPool(GameTestHelper helper) {
+		run("pipes-feed-a-pool", helper);
+	}
+
+	@GameTest(maxTicks = 200, padding = 32)
+	public void aPoolSpitsOutWhatItNoLongerChanges(GameTestHelper helper) {
+		run("a-pool-spits-out-what-it-no-longer-changes", helper);
+	}
+
+	@GameTest(maxTicks = 200, padding = 32)
+	public void aBroomsedgeSweepsUp(GameTestHelper helper) {
+		run("a-broomsedge-sweeps-up", helper);
+	}
+
+	@GameTest(maxTicks = 200, padding = 32)
+	public void aBroomsedgeSorts(GameTestHelper helper) {
+		run("a-broomsedge-sorts", helper);
+	}
+
+	@GameTest(maxTicks = 120, padding = 32)
+	public void aBroomsedgeLosesNothing(GameTestHelper helper) {
+		run("a-broomsedge-loses-nothing", helper);
+	}
+
+	@GameTest(maxTicks = 300, padding = 32)
+	public void aBroomsedgeEmptiesAPool(GameTestHelper helper) {
+		run("a-broomsedge-empties-a-pool", helper);
+	}
+
+	@GameTest(maxTicks = 120, padding = 32)
+	public void aBroomsedgeRobsNoPool(GameTestHelper helper) {
+		run("a-broomsedge-robs-no-pool", helper);
 	}
 
 	@GameTest(maxTicks = 20, padding = 32)

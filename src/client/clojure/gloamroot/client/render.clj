@@ -3,11 +3,16 @@
   (:require [gloamroot.registry :as registry]
             [gloamroot.rules :as rules])
   (:import (com.mojang.blaze3d.vertex PoseStack PoseStack$Pose VertexConsumer)
+           (net.minecraft.client Minecraft)
            (net.minecraft.client.renderer SubmitNodeCollector SubmitNodeCollector$CustomGeometryRenderer)
+           (net.minecraft.client.renderer.item ItemStackRenderState)
            (net.minecraft.client.renderer.rendertype RenderTypes)
            (net.minecraft.client.renderer.state.level CameraRenderState)
            (net.minecraft.client.renderer.texture OverlayTexture)
+           (net.minecraft.world.item Item)
+           (net.minecraft.world.phys BlockHitResult HitResult$Type)
            (org.joml Quaternionf)
+           (gloamroot.shell LivingBlockEntity)
            (gloamroot.shell.client LivingRenderState)))
 
 (set! *warn-on-reflection* true)
@@ -48,20 +53,38 @@
 
 ;; --- the pool -------------------------------------------------------------
 
+(defn- level-of
+  "How high the mana stands, breathing very slightly."
+  [fullness time]
+  (+ floor (* (- brim floor) fullness) (* 0.006 (Math/sin (* 0.08 time)))))
+
 (defn- mana-surface
-  "A flat sheet that rises with the mana, breathing very slightly."
+  "A flat sheet that rises with the mana."
   [out pose fullness time]
   (let [lo    rim
         hi    (- 1.0 rim)
-        y     (+ floor (* (- brim floor) fullness) (* 0.006 (Math/sin (* 0.08 time))))
+        y     (level-of fullness time)
         drift (* 0.04 (Math/sin (* 0.02 time)))
         a     (+ 0.05 drift)
         b     (+ 0.95 drift)]
     (quad out pose [[lo y hi] [hi y hi] [hi y lo] [lo y lo]] [a a b b] [0 1 0] 0xF0FFFFFF full-bright)))
 
+(defn- floating
+  "What a hopper put in the pool, turning as it drifts round the middle."
+  [^LivingRenderState state ^PoseStack poses queue ^ItemStackRenderState item y]
+  (when-not (.isEmpty item)
+    (let [angle (* 0.012 (.time state))]
+      (.pushPose poses)
+      (.translate poses (+ 0.5 (* 0.17 (Math/cos angle))) (double y) (+ 0.5 (* 0.17 (Math/sin angle))))
+      (.rotate poses (.rotationY (Quaternionf.) (float (rem (* 0.03 (.time state)) (* 2.0 Math/PI)))))
+      (.scale poses (float 0.8) (float 0.8) (float 0.8))
+      (.submit item poses ^SubmitNodeCollector queue (.lightCoords state) OverlayTexture/NO_OVERLAY 0)
+      (.popPose poses))))
+
 (defn- draw-pool [^LivingRenderState state poses queue]
   (let [fullness (rules/fullness (.kind state) (.data state))
         time     (.time state)]
+    (floating state poses queue (.in state) (level-of fullness time))
     (when (pos? fullness)
       (submit! queue poses (RenderTypes/entityTranslucent @mana-texture) [pose out]
                (mana-surface out pose fullness time)))))
@@ -146,7 +169,40 @@
         (mote poses queue camera (rules/burst-offset dir age) (* 0.5 pulse (+ 0.35 (* 0.65 left))) (dim color 1.0))
         (mote poses queue camera (rules/burst-offset dir age) (* 0.2 pulse (+ 0.5 (* 0.5 left))) 0xFFFFFFFF)))))
 
+;; --- how far a flower reaches ---------------------------------------------
+
+(defn studied?
+  "Whether the player looks at this block with a Dowsing Twig in hand."
+  [^LivingBlockEntity self]
+  (let [client (Minecraft/getInstance)
+        hit    (.-hitResult client)
+        player (.-player client)]
+    (boolean (and player
+                  (instance? BlockHitResult hit)
+                  (= HitResult$Type/BLOCK (.getType hit))
+                  (= (.getBlockPos self) (.getBlockPos ^BlockHitResult hit))
+                  (.isHolding player ^Item (@registry/items "dowsing_twig"))))))
+
+(defn- draw-area
+  "A box of coloured glass as big as what the flower works on, and a tile on the ground for each block, to count by."
+  [^LivingRenderState state poses queue [reach rise]]
+  (let [color (get-in rules/kinds [(.kind state) :color])
+        [x0 x1 y0 y1] (map double [(- (long reach)) (inc (long reach)) (- (long rise)) (inc (long rise))])
+        gap 0.06
+        low 0.02]
+    (submit! queue poses (RenderTypes/debugFilledBox) [pose out]
+             (let [pane (fn [corners alpha] (quad out pose corners [0 0 1 1] [0 1 0] (dim color alpha) full-bright))]
+               (doseq [corners [[[x0 y0 x0] [x1 y0 x0] [x1 y1 x0] [x0 y1 x0]] [[x0 y0 x1] [x1 y0 x1] [x1 y1 x1] [x0 y1 x1]]
+                                [[x0 y0 x0] [x0 y0 x1] [x0 y1 x1] [x0 y1 x0]] [[x1 y0 x0] [x1 y0 x1] [x1 y1 x1] [x1 y1 x0]]
+                                [[x0 y0 x0] [x1 y0 x0] [x1 y0 x1] [x0 y0 x1]] [[x0 y1 x0] [x1 y1 x0] [x1 y1 x1] [x0 y1 x1]]]]
+                 (pane corners 0.12))
+               (doseq [x (range x0 x1) z (range x0 x1)
+                       :let [[a b c d] [(+ x gap) (- (inc x) gap) (+ z gap) (- (inc z) gap)]]]
+                 (pane [[a low c] [b low c] [b low d] [a low d]] 0.3))))))
+
 (defn draw [^LivingRenderState state poses queue camera]
+  (when-let [area (and (.studied state) (get-in rules/kinds [(.kind state) :area]))]
+    (draw-area state poses queue area))
   (case (rules/role (.kind state))
     :pool     (draw-pool state poses queue)
     :spreader (do (draw-pod state poses queue)

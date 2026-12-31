@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:rotten_flesh",
+	"under": "gloamroot:changestone",
+	"mana": 600,
+	"result": {
+		"id": "minecraft:leather"
+	}
+}

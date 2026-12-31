@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:blaze_rod",
+	"under": "gloamroot:changestone",
+	"mana": 4000,
+	"result": {
+		"id": "minecraft:nether_wart"
+	}
+}

@@ -2,24 +2,24 @@
   "What each plant does, with no Minecraft in sight.
 
   `step` takes a kind, its state and what it senses, and returns [state effects].
-  Effects are data; gloamroot.world carries them out."
-  (:require [gloamroot.infusions :refer [infusion]]))
+  Effects are data; gloamroot.world carries them out.")
 
 (def beat
   "Ticks between two steps of the same plant."
   10)
 
 (def ^:private plants
+  ;; :area is how many blocks a flower works to each side, and how many up and down. The Dowsing Twig shows it.
   {:emberbell   {:role     :generator
                  :cap      300
-                 :reach    3          ; how far it looks for dropped fuel
+                 :area     [3 3]      ; where it looks for dropped fuel
                  :link     {:to :spreader :within 6}
                  :max-burn 32000      ; furnace ticks; anything longer is cut to this
                  :rest     4          ; beats between two pieces of fuel
                  :color    0xFFB454}
    :supperbell  {:role   :generator
                  :cap    18144        ; the best meal there is
-                 :reach  1
+                 :area   [1 1]
                  :link   {:to :spreader :within 6}
                  :filled 12           ; hunger points; richer food counts as this
                  :worth  70           ; mana per hunger point squared
@@ -38,7 +38,7 @@
                  :color 0x5CE0D8}
    :rainbell    {:role  :consumer
                  :cap   120
-                 :reach 4
+                 :area  [4 1]
                  :link  {:to :pool :within 10}
                  :take  30
                  :cost  40            ; mana for one crop to grow one stage
@@ -46,11 +46,16 @@
                  :color 0x6FA8FF}
    :hearthbell  {:role   :consumer
                  :cap    300
-                 :reach  5
+                 :area   [5 2]
                  :link   {:to :pool :within 10}
                  :take   300
                  :refuel 151          ; mana to cook one thing's worth of ticks, over half of what it holds
-                 :color  0xFF6A3C}})
+                 :color  0xFF6A3C}
+   ;; It moves things and changes nothing, so like a hopper it needs no mana.
+   :broomsedge  {:role  :gatherer
+                 :area  [5 5]
+                 :batch 8             ; items it sweeps up in one beat
+                 :color 0xE3C27A}})
 
 (def ^:private copper
   "Copper takes mana easily and leaks it. It carries more as it greens: one entry for each age, bright first.
@@ -153,7 +158,11 @@
   :food [{:id :item :count :value}], dropped food and its hunger points
   :furnaces [{:pos :lit :cook :total :burn}], those with something to cook, their timers,
   and how long the heat to cook one thing lasts in them
-  :items [{:id :item :count}], what lies in a pool, and :under, the block below it"
+  :items [{:id :count :makes :price :room}], what a pool could change: what lies in it, and what a hopper put in it.
+  One of them becomes :makes, which means nothing here, for :price mana. :room is how many more times it may do so
+  before what it made is taken away, or nil if somebody is there to take it
+  :stuck?, whether a hopper put something in a pool that it can no longer change
+  :litter {:id :count :room :to}, something lying about that would fit in a container, and which, or nil"
   ;; What spreads or holds mana does so in one way, whatever it is made of. Each flower has its own.
   (fn [kind _state _senses] (or (#{:spreader :pool} (role kind)) kind)))
 
@@ -241,18 +250,19 @@
      [[:fire]]]
     [state []]))
 
-(defmethod step :pool [kind state {:keys [items under]}]
-  (let [offers (keep (fn [{:keys [id item count]}]
-                       (when-let [{makes :makes price :mana} (infusion item under)]
-                         {:id id :makes makes :price price
-                          :n (min (long count) (long (get-in kinds [kind :batch])) (quot (mana state) (long price)))}))
-                     items)
-        ready  (first (filter #(pos? (long (:n %))) offers))]
+(defmethod step :pool [kind state {:keys [items stuck?]}]
+  (let [batch  (long (get-in kinds [kind :batch]))
+        offers (map (fn [{:keys [count price room] :as item}]
+                      (assoc item :n (min batch (long count) (long (or room batch)) (quot (mana state) (long price)))))
+                    items)
+        ready  (first (filter #(pos? (long (:n %))) offers))
+        dear   (first (filter #(< (mana state) (long (:price %))) offers))]
     (cond
-      ready        [(assoc state :mana (- (mana state) (* (long (:n ready)) (long (:price ready)))))
-                    [[:infuse (:id ready) (:makes ready) (:n ready)]]]
-      (seq offers) [state [[:refuse (:id (first offers))]]]
-      :else        [state []])))
+      stuck? [state [[:spit]]]
+      ready  [(assoc state :mana (- (mana state) (* (long (:n ready)) (long (:price ready)))))
+              [[:infuse (:id ready) (:makes ready) (:n ready)]]]
+      dear   [state [[:refuse (:id dear)]]]
+      :else  [state []])))
 
 (defmethod step :rainbell [kind state {:keys [crops link roll]}]
   (let [{:keys [cost rest]} (kinds kind)
@@ -283,3 +293,8 @@
   ;; Starts with a different furnace each time, so that a poor pool still serves them all.
   (let [turn (long (* (double (or roll 0)) (count furnaces)))]
     (reduce stoke (draw kind state link) (concat (drop turn furnaces) (take turn furnaces)))))
+
+(defmethod step :broomsedge [kind state {:keys [litter]}]
+  [state (if-let [{:keys [id count room to]} litter]
+           [[:sweep id (min (long (get-in kinds [kind :batch])) (long count) (long room)) to]]
+           [])])

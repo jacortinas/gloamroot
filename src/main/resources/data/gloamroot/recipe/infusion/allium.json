@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:blue_orchid",
+	"under": "gloamroot:changestone",
+	"mana": 400,
+	"result": {
+		"id": "minecraft:allium"
+	}
+}

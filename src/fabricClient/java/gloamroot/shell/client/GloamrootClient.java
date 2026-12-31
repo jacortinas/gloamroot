@@ -22,7 +22,7 @@ public final class GloamrootClient implements ClientModInitializer {
 
 		BlockEntityRenderers.register(
 				(WritableRegistry<BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
-				LivingBlockEntity.type, context -> new LivingRenderer());
+				LivingBlockEntity.type, LivingRenderer::new);
 
 		Clj.call("gloamroot.client.sky", "register!");
 	}

@@ -6,16 +6,28 @@ import org.jspecify.annotations.Nullable;
 
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 import gloamroot.shell.Clj;
 import gloamroot.shell.LivingBlockEntity;
+import gloamroot.shell.PoolBlockEntity;
 
 /** Copies the block's map into the render state, then lets Clojure draw from that copy. */
 public final class LivingRenderer implements BlockEntityRenderer<LivingBlockEntity, LivingRenderState> {
 	private static final IFn DRAW = Clj.fn("gloamroot.client.render", "draw");
+	private static final IFn STUDIED = Clj.fn("gloamroot.client.render", "studied?");
+
+	private final ItemModelResolver models;
+
+	public LivingRenderer(BlockEntityRendererProvider.Context context) {
+		models = context.itemModelResolver();
+	}
 
 	@Override
 	public LivingRenderState createRenderState() {
@@ -29,6 +41,11 @@ public final class LivingRenderer implements BlockEntityRenderer<LivingBlockEnti
 		state.kind = entity.kind();
 		state.data = entity.data();
 		state.time = entity.getLevel() == null ? 0 : entity.getLevel().getGameTime() + partialTick;
+
+		state.studied = (boolean) STUDIED.invoke(entity);
+
+		ItemStack waiting = entity instanceof PoolBlockEntity pool ? pool.getItem(PoolBlockEntity.IN) : ItemStack.EMPTY;
+		models.updateForTopItem(state.in, waiting, ItemDisplayContext.GROUND, entity.getLevel(), null, 0);
 	}
 
 	@Override

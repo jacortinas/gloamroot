@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:redstone",
+	"under": "gloamroot:changestone",
+	"mana": 300,
+	"result": {
+		"id": "minecraft:glowstone_dust"
+	}
+}

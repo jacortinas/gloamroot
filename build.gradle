@@ -73,7 +73,7 @@ dependencies {
 	cljTest "org.clojure:clojure:${project.clojure_version}"
 }
 
-sourceSets.gametest.resources.srcDir 'src/gametest/clojure'
+sourceSets.gametest.resources.srcDirs 'src/gametest/clojure', 'src/gametest/shared', 'src/fabricTest/clojure'
 
 // The rules have no Minecraft in them, so their tests start in a second.
 tasks.register('testRules', JavaExec) {

@@ -1,0 +1,10 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "#minecraft:logs",
+	"under": "#minecraft:wool",
+	"mana": 100,
+	"result": {
+		"id": "minecraft:stick",
+		"count": 24
+	}
+}

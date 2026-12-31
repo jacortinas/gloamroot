@@ -28,7 +28,7 @@ sourceSets {
 	}
 	gametest {
 		java { srcDirs = ["$shared/neoforgeTest/java"] }
-		resources { srcDirs = ["$shared/neoforgeTest/resources", "$shared/neoforgeTest/clojure", "$shared/gametest/clojure"] }
+		resources { srcDirs = ["$shared/neoforgeTest/resources", "$shared/neoforgeTest/clojure", "$shared/gametest/clojure", "$shared/gametest/shared"] }
 		compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
 		runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
 	}

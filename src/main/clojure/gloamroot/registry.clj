@@ -14,10 +14,10 @@
            (net.minecraft.world.level.block Block)
            (net.minecraft.world.level.block.entity BlockEntityType BlockEntityType$BlockEntitySupplier)
            (net.minecraft.world.level.block.sounds BlockSoundSets)
-           (net.minecraft.world.level.block.state BlockBehaviour$OffsetType BlockBehaviour$Properties)
+           (net.minecraft.world.level.block.state BlockBehaviour$OffsetType BlockBehaviour$Properties BlockState)
            (net.minecraft.world.level.material PushReaction)
            (net.minecraft.world.phys.shapes Shapes VoxelShape)
-           (gloamroot.shell CopperBlock Greyroot LivingBlock LivingBlockEntity WildFlower Wisp)))
+           (gloamroot.shell CopperBlock Greyroot Infusion LivingBlock LivingBlockEntity WildFlower Wisp)))
 
 (set! *warn-on-reflection* true)
 
@@ -58,7 +58,7 @@
                (.sound BlockSoundSets/WOOD)
                (glowing 5))})
 
-(def ^:private body {:pool basin :spreader pod :generator plant :consumer plant})
+(def ^:private body {:pool basin :spreader pod :generator plant :consumer plant :gatherer plant})
 
 (defn- as-new
   "Says on the item that it is bright, as a hive says it has no honey, so that one picked up again stacks with a new one."
@@ -71,11 +71,12 @@
         bkey  (ResourceKey/create Registries/BLOCK (id path))
         ikey  (ResourceKey/create Registries/ITEM (id path))
         ages  (get-in rules/kinds [kind :ages])
+        pool? (= :pool (rules/role kind))
         {:keys [rooted shape ^BlockBehaviour$Properties props]} ((body (rules/role kind))
                                                                  (.setId (BlockBehaviour$Properties/of) bkey))
         block (if ages
-                (CopperBlock. (-> props .randomTicks (.sound BlockSoundSets/COPPER)) ages ^VoxelShape shape)
-                (LivingBlock. props kind ^VoxelShape shape (boolean rooted)))]
+                (CopperBlock. (-> props .randomTicks (.sound BlockSoundSets/COPPER)) ages ^VoxelShape shape pool?)
+                (LivingBlock. props kind ^VoxelShape shape (boolean rooted) pool?))]
     (Registry/register BuiltInRegistries/BLOCK bkey block)
     (Registry/register BuiltInRegistries/ITEM ikey
                        (BlockItem. block (cond-> (-> (Item$Properties.) .useBlockDescriptionPrefix (.setId ikey))
@@ -141,11 +142,15 @@
   (register-things!)
   (set! LivingBlockEntity/type
         (BlockEntityType. (reify BlockEntityType$BlockEntitySupplier
-                            (create [_ pos state] (LivingBlockEntity. pos state)))
+                            (create [_ pos state]
+                              (.newBlockEntity ^LivingBlock (.getBlock ^BlockState state) pos state)))
                           ;; NeoForge has another constructor like this one.
                           ^Set (set (vals @blocks))))
   (Registry/register BuiltInRegistries/BLOCK_ENTITY_TYPE (id "living") LivingBlockEntity/type)
+  (Registry/register BuiltInRegistries/RECIPE_TYPE (id "infusion") Infusion/TYPE)
+  (Registry/register BuiltInRegistries/RECIPE_SERIALIZER (id "infusion") Infusion/SERIALIZER)
   (Registry/register BuiltInRegistries/PARTICLE_TYPE (id "wisp") Wisp/TYPE)
+  (loader/open-to-pipes! (for [[kind block] @blocks :when (= :pool (rules/role kind))] block))
   (loader/add-to-natural-blocks!
    (concat (map @items (concat (keys wild/flowers) ["greyroot"]))
            (vals @blocks)

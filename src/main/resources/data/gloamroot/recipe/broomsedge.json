@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"gloamroot:duskwort",
+		"minecraft:hopper",
+		"gloamroot:dewsteel_ingot"
+	],
+	"result": {
+		"id": "gloamroot:broomsedge"
+	}
+}

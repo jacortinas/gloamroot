@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:soul_sand",
+	"under": "gloamroot:changestone",
+	"mana": 120,
+	"result": {
+		"id": "minecraft:soul_soil"
+	}
+}

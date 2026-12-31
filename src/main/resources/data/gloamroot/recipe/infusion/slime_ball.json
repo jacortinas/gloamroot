@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:cactus",
+	"under": "gloamroot:changestone",
+	"mana": 1200,
+	"result": {
+		"id": "minecraft:slime_ball"
+	}
+}

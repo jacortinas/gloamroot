@@ -1,0 +1,8 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:ender_pearl",
+	"mana": 6000,
+	"result": {
+		"id": "gloamroot:dewpearl"
+	}
+}

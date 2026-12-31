@@ -38,12 +38,14 @@ public class LivingBlock extends BaseEntityBlock {
 	private final Object kind;
 	private final VoxelShape shape;
 	private final boolean rooted;
+	private final boolean holdsItems;
 
-	public LivingBlock(Properties properties, Object kind, VoxelShape shape, boolean rooted) {
+	public LivingBlock(Properties properties, Object kind, VoxelShape shape, boolean rooted, boolean holdsItems) {
 		super(properties);
 		this.kind = kind;
 		this.shape = shape;
 		this.rooted = rooted;
+		this.holdsItems = holdsItems;
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH));
 	}
 
@@ -98,8 +100,8 @@ public class LivingBlock extends BaseEntityBlock {
 	}
 
 	@Override
-	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-		return new LivingBlockEntity(pos, state);
+	public LivingBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return holdsItems ? new PoolBlockEntity(pos, state) : new LivingBlockEntity(pos, state);
 	}
 
 	@Override

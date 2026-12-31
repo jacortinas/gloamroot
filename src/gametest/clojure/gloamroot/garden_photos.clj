@@ -1,7 +1,8 @@
 (ns gloamroot.garden-photos
   "Builds a small garden in the real client, plants and aims a caster by hand, takes photos of it at work,
   then reopens the world to check it remembers."
-  (:require [gloamroot.rules :as rules]
+  (:require [gloamroot.client.render :as render]
+            [gloamroot.rules :as rules]
             [gloamroot.world :as world])
   (:import (java.util.function Function)
            (net.fabricmc.fabric.api.client.gametest.v1.context ClientGameTestContext TestSingleplayerContext)
@@ -203,6 +204,55 @@
   (println "gloamroot: after two touches of the twig it faces" (:aim (state-at game caster)) "and lands at" (lands-at game))
   (check! (= pool (lands-at game)) "two touches of the twig should aim the caster at the pool"))
 
+(defn- run-hoppers!
+  "A chest of iron over a pool, with a Broomsedge beside it to sweep up. Then a pool that has run dry, with what it holds in plain view."
+  [^ClientGameTestContext context ^TestSingleplayerContext game]
+  (commands! game ["gamemode spectator @a" "kill @e[type=item]"
+                   "setblock 10 -59 12 gloamroot:stillpool" "setblock 11 -59 12 gloamroot:broomsedge" "setblock 12 -59 12 barrel"
+                   "setblock 10 -58 12 hopper" "setblock 10 -57 12 chest"
+                   "item replace block 10 -57 12 container.0 with iron_ingot 3"
+                   "setblock 5 -59 12 gloamroot:stillpool" "setblock 5 -58 12 hopper"
+                   "item replace block 5 -58 12 container.0 with iron_ingot 4"
+                   "tp @a 11.2 -58.6 9.4 0 22"])
+  (fill! game [10 -59 12] 10000)
+  (fill! game [5 -59 12] 2900)
+  (.waitTicks context 30)
+  (photo context "17-hopper-fed")
+  (.waitTicks context 60)
+  (commands! game ["setblock 5 -58 12 air" "tp @a 5.5 -58.9 10.6 0 32"])
+  (.waitTicks context 10)
+  (photo context "18-waiting-for-mana")
+  (fill! game [5 -59 12] 9000)
+  (.waitTicks context 30)
+  (photo context "19-made-and-waiting")
+  (commands! game ["summon item 11.9 -58.5 11.3 {Item:{id:\"minecraft:cobblestone\",count:32}}" "tp @a 11.4 -59.5 10.2 0 24"])
+  (.waitTicks context 45)
+  (photo context "20-broomsedge")
+  (let [barrel (.computeOnServer (.getServer game)
+                                 (reify FailableFunction
+                                   (apply [_ server]
+                                     (let [^Container slots (.getBlockEntity (.overworld ^MinecraftServer server) (BlockPos. 12 -59 12))]
+                                       (str (.getItem slots 0))))))]
+    (println "gloamroot: the Broomsedge swept into the barrel" barrel)
+    (check! (= "3 gloamroot:dewsteel_ingot" barrel) "three iron should end as three Dewsteel in the barrel")))
+
+(defn- study!
+  "Looks at a flower from a spot in the air, with something in hand. Returns whether its reach is shown."
+  [^ClientGameTestContext context game item [x y z] from]
+  (commands! game ["gamemode spectator @a" (str "tp @a " from) (str "item replace entity @a weapon.mainhand with " item)])
+  (.waitTicks context 5)
+  (.lookAt (.getInput context) (BlockPos. (int x) (int y) (int z)))
+  (.waitTicks context 5)
+  (.computeOnClient context (reify FailableFunction
+                              (apply [_ client] (render/studied? (world/living-at (.-level ^Minecraft client) [x y z]))))))
+
+(defn- show-reach! [^ClientGameTestContext context game]
+  (doseq [[title pos from] [["21-reach-rainbell" [2 -59 1] "2.5 -57.2 4.6"]
+                            ["22-reach-broomsedge" [11 -59 12] "11.5 -57.2 8.9"]]]
+    (check! (false? (study! context game "stick" pos from)) "a stick should show nothing")
+    (check! (true? (study! context game "gloamroot:dowsing_twig" pos from)) (str "the twig should show how far a flower reaches: " title))
+    (photo context title)))
+
 (defn- meet-by-hand!
   "Plants a Supperbell from the west. It should look back at its planter."
   [^ClientGameTestContext context ^TestSingleplayerContext game]
@@ -244,7 +294,7 @@
   (.waitTicks context 10)
   (photo context "16-copper-basins"))
 
-(def pockets ["emberbell" "rainbell" "supperbell" "hearthbell" "stillpool" "sporecaster" "changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig"
+(def pockets ["emberbell" "rainbell" "supperbell" "hearthbell" "broomsedge" "stillpool" "sporecaster" "changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig"
               "duskwort" "cinderwort" "rillstar" "mawroot" "ashlily" "greyroot" "copper_sporecaster" "copper_basin"
               "copper_sporecaster[block_state={green:\"3\"}]" "copper_basin[block_state={green:\"3\"}]"])
 
@@ -292,6 +342,8 @@
     (println "gloamroot: pool filled by bursts alone" (pool-mana game))
     (craft-by-hand! context game)
     (cook-by-hand! context game)
+    (run-hoppers! context game)
+    (show-reach! context game)
     (meet-by-hand! context game)
     (show-the-new! context game)
     (turn-out-pockets! context game)

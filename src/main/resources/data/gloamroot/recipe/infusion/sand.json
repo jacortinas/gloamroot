@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:cobblestone",
+	"under": "gloamroot:changestone",
+	"mana": 50,
+	"result": {
+		"id": "minecraft:sand"
+	}
+}

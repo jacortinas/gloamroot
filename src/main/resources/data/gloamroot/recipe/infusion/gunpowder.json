@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:flint",
+	"under": "gloamroot:changestone",
+	"mana": 200,
+	"result": {
+		"id": "minecraft:gunpowder"
+	}
+}

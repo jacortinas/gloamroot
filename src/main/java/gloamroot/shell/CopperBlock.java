@@ -31,8 +31,8 @@ public final class CopperBlock extends LivingBlock {
 
 	private final List<?> kinds;
 
-	public CopperBlock(Properties properties, List<?> kinds, VoxelShape shape) {
-		super(properties, kinds.getFirst(), shape, false);
+	public CopperBlock(Properties properties, List<?> kinds, VoxelShape shape, boolean holdsItems) {
+		super(properties, kinds.getFirst(), shape, false, holdsItems);
 		this.kinds = kinds;
 		registerDefaultState(defaultBlockState().setValue(GREEN, 0).setValue(WAXED, false));
 	}

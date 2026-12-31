@@ -15,12 +15,13 @@ Botania's core loop is the base: burn something, shoot the mana, spend it. The c
 | **Copper Sporecaster**, **Copper Basin** | Weak versions made of copper. See below. |
 | **Rainbell** | Draws from a pool within 10 blocks and rains on crops within 4: 40 mana per growth stage, up to 20 stages a minute. |
 | **Hearthbell** | Draws from a pool within 10 blocks and runs furnaces, smokers and blast furnaces within 5, with no fuel and half as fast again. About 200 mana per item in a furnace. |
+| **Broomsedge** | Sweeps up what lies within 5 blocks, into the containers it touches. Needs no mana. See below. |
 
 **Starting out:** the first recipes need wild plants, so a garden begins with a walk.
 
 | Plant | Where it grows | What it is for |
 |---|---|---|
-| **Duskwort** | Forests and plains | Both Sporecasters, Dowsing Twig |
+| **Duskwort** | Forests and plains | Both Sporecasters, Dowsing Twig, Broomsedge |
 | **Cinderwort** | Savannas, meadows, windswept hills | Emberbell |
 | **Rillstar** | Beside water, nearly anywhere | Rainbell |
 | **Mawroot** | Dark forests, pale gardens, jungles | Supperbell |
@@ -64,11 +65,45 @@ has the mana. A red mote over an item means the pool cannot afford it yet.
 | | | | Blaze rod -> nether wart | 4,000 |
 | | | | Book and quill -> name tag | 6,000 |
 
-The **Changestone** goes directly under the pool. It is crafted from both new materials. The list lives in
-`infusions.clj`; one line adds a recipe.
+The **Changestone** goes directly under the pool. It is crafted from both new materials.
+
+**Hoppers and pipes** put things in; the pool throws what it makes out into the world, and a Broomsedge picks it up.
+
+- **In:** a hopper or pipe can feed a pool, copper or stone, from any side. The pool takes only what it can change, and could ever
+  pay for: a Copper Basin refuses iron. You can see what waits floating in it.
+- **Out:** never by hopper or pipe. What it makes leaps up and falls back into the pool, just as when you throw things in by hand.
+- **With no mana** it waits, with a red mote.
+- **With nobody to pick things up**, a pool on a hopper stops when one full stack lies in it, and that stack does not rot.
+- **Break it** and it drops what it holds. If it can no longer change what is waiting, it spits it out.
+
+**Broomsedge** sweeps up what lies within 5 blocks, up to 8 things every half second, into any chest, barrel or other container it
+touches. It needs no mana.
+
+- Things go to a container that already holds some, or else to any with room. What fits nowhere is left lying.
+- It waits a second after a thing falls, and leaves alone whatever lies in a pool that will change it.
+- It does not know what your other plants eat. Keep it more than 5 blocks from where you drop an Emberbell's coal.
+
+**Recipes** are data, one file each in `data/gloamroot/recipe/infusion`. A data pack can add its own, or replace one of ours with a
+file of the same name:
+
+```json
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "#minecraft:logs",
+	"under": "gloamroot:changestone",
+	"mana": 100,
+	"result": { "id": "minecraft:stick", "count": 8 }
+}
+```
+
+`ingredient` and `under` take a name, a list or a tag. Without `under`, any pool will do; a recipe for the block beneath goes first.
+Recipe viewers such as JEI do not show these yet.
 
 **Aiming:** a Sporecaster faces the way you do when you plant it. To aim it, right-click it with the
 **Dowsing Twig**, then right-click the target. A line of lights shows the path: cyan if it lands, red if not.
+
+**Reach:** look at a flower with the Dowsing Twig in either hand and a box of coloured glass shows what it works on, with a tile on
+the ground for every block. How far each one draws mana from a pool is not shown.
 
 **Bursts** fly at 4 blocks a second. A gold Sporecaster's keep full strength for 12 blocks and are gone by 20. Solid blocks stop them;
 leaves and plants do not. A caster has one burst in the air at a time, so a nearer pool fills faster. Breaking a
@@ -110,7 +145,7 @@ Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
 | `runClient` | Play it. The blocks are in the Natural Blocks creative tab. |
 | `testRules` | The mana rules and the shape of the Allbough, without Minecraft: a few seconds |
 | `checkClojure` | Loads every namespace against the real game: typos, reflection |
-| `runGameTest` | The garden in a real server |
+| `runGameTest` | The garden in a real server, with hoppers, and pipes as other mods would use them |
 | `runClientGameTest` | Plants and aims by hand in the real client, takes photos, reopens the world. Then visits the Allbough and times it, and looks for wild plants in an ordinary world: `GLOAMROOT_SPOTS=20` searches 20 places, not 3 |
 | `runPackagedGarden` | The same, from the packaged jar |
 | `paint` | Redraws every texture, icon and block model from `art/paint.clj` |
@@ -134,8 +169,8 @@ With the Mac's screen locked it hangs at its loading window, unless `neoforge/ru
 - `src/fabric`, `src/fabricClient`, `src/neoforge`: what differs. Each has its own `gloamroot.loader` and
   `gloamroot.client.loader`, with the same functions, so the mod never knows which it got. Whatever one needs, give to both.
 - `src/main/java/gloamroot/shell`: the Java shell. It holds no rules.
-- `rules.clj`: pure rules, `[kind state senses] -> [state effects]`
-- `infusions.clj`: what pools turn things into
+- `rules.clj`: pure rules, `[kind state senses] -> [state effects]`. A flower's `:area` is both what it works on and what the twig shows
+- `infusions.clj`: finds what a pool turns something into. The recipes themselves are data
 - `world.clj`: senses the level, flies the bursts and carries out effects
 - `twig.clj`: the Dowsing Twig
 - `wild.clj`: how wild plants spread and grow back. Where they grow is data, in `data/gloamroot/worldgen`, and each loader

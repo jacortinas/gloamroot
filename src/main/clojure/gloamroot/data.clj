@@ -51,4 +51,4 @@
       (cond-> (select-keys data (keys checks))
         ;; The only map within the map. Reading copes with deeper nesting than writing does.
         (:shot data) (update :shot select-keys [:dir :born])
-        (:mana data) (update :mana min (get-in rules/kinds [kind :cap]))))))
+        (:mana data) (update :mana min (get-in rules/kinds [kind :cap] 0))))))

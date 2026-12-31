@@ -1,7 +1,6 @@
 (ns gloamroot.rules-test
   (:require [clojure.test :refer [deftest is testing]]
             [gloamroot.data :as data]
-            [gloamroot.infusions :as infusions]
             [gloamroot.rules :as rules]))
 
 (def coal {:id 7 :burn 1600})
@@ -67,9 +66,6 @@
         (is (= (rules/burst-load kind) (rules/burst-mana kind 29)) "full strength for six blocks")
         (is (< 6 (far 29) 7))
         (is (< 9 (far (rules/burst-lifetime kind)) 12) "and gone by about eleven"))))
-  (testing "no copper basin can ever pay for Dewsteel or a Dewpearl, so a Stillpool is still needed"
-    (doseq [kind (map #(rules/aged :copper_basin %) ages), item (keys infusions/plain)]
-      (is (= [[:refuse 1]] (second (rules/step kind {:mana (get-in rules/kinds [kind :cap])} {:items [{:id 1 :item item :count 1}]}))))))
   (testing "a copper caster fires as a gold one does"
     (is (= [{:mana 5 :shot {:dir [0.0 0.0 -1.0] :born 9}} [[:fire]]]
            (rules/step :copper_sporecaster {:mana 45} {:target {:room 1} :now 9})))
@@ -164,22 +160,33 @@
     (is (< (/ mana 8) 220) "a baked potato costs far less than the 1750 it can make")))
 
 (deftest a-pool-changes-what-lies-in-it
-  (let [pool (fn [mana under & items] (rules/step :stillpool {:mana mana} {:items items :under under}))
-        iron {:id 1 :item "minecraft:iron_ingot" :count 5}
-        rock {:id 2 :item "minecraft:cobblestone" :count 64}
-        dirt {:id 3 :item "minecraft:dirt" :count 1}]
-    (is (= [{:mana 1000} [[:infuse 1 "gloamroot:dewsteel_ingot" 3]]] (pool 10000 nil iron)) "as many as it can pay for")
-    (is (= [{:mana 2999} [[:refuse 1]]] (pool 2999 nil iron)) "but never on credit")
-    (is (= [{:mana 10000} []] (pool 10000 nil rock dirt)) "cobblestone needs a Changestone")
-    (is (= [{:mana 9500} [[:infuse 2 "minecraft:sand" 10]]] (pool 10000 "gloamroot:changestone" rock)) "ten to a beat")
+  (let [pool (fn [mana & items] (rules/step :stillpool {:mana mana} {:items items}))
+        iron {:id 1 :count 5 :makes "dewsteel" :price 3000}
+        rock {:id 2 :count 64 :makes "sand" :price 50}]
+    (is (= [{:mana 1000} [[:infuse 1 "dewsteel" 3]]] (pool 10000 iron)) "as many as it can pay for")
+    (is (= [{:mana 2999} [[:refuse 1]]] (pool 2999 iron)) "but never on credit")
+    (is (= [{:mana 10000} []] (pool 10000)) "nothing to change, nothing to pay")
+    (is (= [{:mana 9500} [[:infuse 2 "sand" 10]]] (pool 10000 rock)) "ten to a beat")
     (testing "something it cannot afford does not block something it can"
-      (is (= [{:mana 0} [[:infuse 2 "minecraft:sand" 10]]] (pool 500 "gloamroot:changestone" iron rock))))))
+      (is (= [{:mana 0} [[:infuse 2 "sand" 10]]] (pool 500 iron rock))))
+    (testing "it makes no more than there is room for"
+      (is (= [{:mana 9900} [[:infuse 2 "sand" 2]]] (pool 10000 (assoc rock :room 2))))
+      (is (= [{:mana 10000} []] (pool 10000 (assoc rock :room 0))) "and waits without complaint, as it is not the mana that is short")
+      (is (= [{:mana 7000} [[:infuse 1 "dewsteel" 1]]] (pool 10000 (assoc rock :room 0) (assoc iron :count 1)))
+          "nor does that hold up the rest"))
+    (is (= [{:mana 10000} [[:spit]]] (rules/step :stillpool {:mana 10000} {:items [] :stuck? true})) "what it cannot change it does not keep")))
 
-(deftest infusions-make-sense
-  (let [all (merge infusions/plain infusions/over-changestone)]
-    (is (empty? (filter all (map :makes (vals all)))) "nothing made here changes again")
-    (is (every? #(<= 1 (:mana %) (get-in rules/kinds [:stillpool :cap])) (vals all)) "a full pool can pay for anything")
-    (is (empty? (filter infusions/plain (keys infusions/over-changestone))))))
+(deftest every-flower-has-an-area-to-show
+  (doseq [[kind {:keys [role area]}] rules/kinds]
+    (is (= (contains? #{:generator :consumer :gatherer} role) (and (= 2 (count area)) (every? pos-int? area))) (str kind))))
+
+(deftest a-broomsedge-takes-what-fits
+  (let [sweep (fn [litter] (second (rules/step :broomsedge {} {:litter litter})))
+        dirt  {:id 7 :count 64 :room 1000 :to "chest"}]
+    (is (= [[:sweep 7 8 "chest"]] (sweep dirt)) "eight to a beat")
+    (is (= [[:sweep 7 3 "chest"]] (sweep (assoc dirt :count 3))))
+    (is (= [[:sweep 7 2 "chest"]] (sweep (assoc dirt :room 2))))
+    (is (= [] (sweep nil)))))
 
 (defn- play
   "A whole garden for n beats: n-coal pieces of coal, a bell, a caster, a pool `flight` ticks away and a rainbell."
@@ -218,9 +225,11 @@
   (let [food     [{:id 1 :item "minecraft:bread" :count 1 :value 5}]
         far-link (assoc link :pos [-30 64 12])
         senses   {:fuel [coal] :food food :link far-link :crops [[2 0 2]] :roll 0.5 :now 77
-                  :furnaces [oven] :items [] :target far-link}]
+                  :furnaces [oven] :items [] :target far-link :litter {:id 1 :count 1 :room 1 :to "chest"}}]
     (doseq [kind  (keys rules/kinds)
-            state (take 60 (iterate #(first (rules/step kind % senses)) {:mana 100 :aim [0.0 0.6 -0.8] :link [-30 64 12]}))]
+            state (take 60 (iterate #(first (rules/step kind % senses))
+                                    ;; A Broomsedge holds no mana.
+                                    (cond-> {:aim [0.0 0.6 -0.8] :link [-30 64 12]} (:cap (rules/kinds kind)) (assoc :mana 100))))]
       (is (= state (data/read kind (data/write state))) (str kind)))))
 
 (deftest a-spoiled-memory-is-refused

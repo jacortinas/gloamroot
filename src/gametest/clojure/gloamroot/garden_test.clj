@@ -1,17 +1,18 @@
 (ns gloamroot.garden-test
   "The garden in a real Minecraft server."
-  (:require [gloamroot.infusions :as infusions]
+  (:require [gloamroot.infusions :refer [infusion]]
+            [gloamroot.pipes :as pipes]
             [gloamroot.registry :as registry]
             [gloamroot.rules :as rules]
             [gloamroot.wild :as wild]
             [gloamroot.world :as world])
   (:import (java.util List)
-           (net.minecraft.core BlockPos)
+           (net.minecraft.core BlockPos Direction)
            (net.minecraft.core.component DataComponents)
            (net.minecraft.core.registries BuiltInRegistries Registries)
            (net.minecraft.gametest.framework GameTestHelper)
            (net.minecraft.world.entity.item ItemEntity)
-           (net.minecraft.world InteractionHand)
+           (net.minecraft.world Container InteractionHand)
            (net.minecraft.world.item Item ItemStack Items)
            (net.minecraft.world.item.component BlockItemStateProperties)
            (net.minecraft.world.item.crafting CraftingInput Recipe RecipeHolder RecipeType)
@@ -19,11 +20,11 @@
            (net.minecraft.world.level GameType)
            (net.minecraft.world.level.biome Biome)
            (net.minecraft.world.level.block AbstractFurnaceBlock Block Blocks CropBlock)
-           (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity BlockEntity)
+           (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity BlockEntity HopperBlockEntity)
            (net.minecraft.world.level.block.state BlockState)
            (net.minecraft.world.level.levelgen.placement PlacedFeature)
            (net.minecraft.world.phys AABB)
-           (gloamroot.shell CopperBlock Greyroot LivingBlockEntity)))
+           (gloamroot.shell CopperBlock Greyroot LivingBlockEntity PoolBlockEntity)))
 
 (set! *warn-on-reflection* true)
 
@@ -31,6 +32,8 @@
 
 (defn- put! [^GameTestHelper h ^BlockPos pos kind]
   (.setBlock h pos ^Block (@registry/blocks kind)))
+
+(defn- plain ^Block [path] (@registry/plain path))
 
 (defn- living ^LivingBlockEntity [^GameTestHelper h ^BlockPos pos]
   (.getBlockEntity h pos LivingBlockEntity))
@@ -239,10 +242,227 @@
                  (= {"minecraft:cobblestone" 64} (lying h without))
                  (= 10000 (mana h without))))))
 
-(defn infusions-name-real-items [^GameTestHelper h]
-  (doseq [[from {:keys [makes]}] (concat infusions/plain infusions/over-changestone), item [from makes]]
-    (.assertTrue h (some? (named item)) (str item " is not an item")))
-  (.succeed h))
+(defn- item-key [^Item item] (str (.getKey BuiltInRegistries/ITEM item)))
+
+(defn- our-infusions
+  "Everything a pool changes, as [item, what it makes, mana, whether it needs a Changestone]."
+  [^GameTestHelper h]
+  (let [stone (.defaultBlockState (plain "changestone"))]
+    (for [^Item item (iterator-seq (.iterator BuiltInRegistries/ITEM))
+          :let [stack (ItemStack. item)]
+          :when (not (.isEmpty stack))
+          :let [anywhere (infusion (.getLevel h) stack nil)
+                found    (or anywhere (infusion (.getLevel h) stack stone))]
+          :when found]
+      [(item-key item) (item-key (.getItem ^ItemStack (:makes found))) (:price found) (nil? anywhere)])))
+
+(defn infusions-make-sense [^GameTestHelper h]
+  (let [all   (our-infusions h)
+        froms (map first all)
+        cap   #(long (get-in rules/kinds [% :cap]))]
+    (.assertTrue h (boolean (= 11 (count all) (count (set froms)))) (str "eleven things should change, each in one way, found " (vec all)))
+    (.assertTrue h (= #{["minecraft:iron_ingot" "gloamroot:dewsteel_ingot" 3000] ["minecraft:ender_pearl" "gloamroot:dewpearl" 6000]}
+                      (set (keep (fn [[from makes price under?]] (when-not under? [from makes price])) all)))
+                 "two of them in any pool")
+    (.assertTrue h (boolean (empty? (filter (set froms) (map second all)))) "nothing made here should change again")
+    (doseq [[from _ price under?] all]
+      (.assertTrue h (<= (long price) (cap :stillpool)) (str "a full pool should be able to pay for " from))
+      (when-not under?
+        (.assertTrue h (> (long price) (cap (rules/aged :copper_basin 3))) (str "and no copper basin for " from))))
+    (.succeed h)))
+
+;; --- hoppers and pipes ----------------------------------------------------
+
+(defn- hopper! "A hopper that points down, holding n of something." [^GameTestHelper h ^BlockPos pos item n]
+  (.setBlock h pos Blocks/HOPPER)
+  (when item (.setItem ^HopperBlockEntity (.getBlockEntity h pos HopperBlockEntity) 0 (ItemStack. ^Item item (int n)))))
+
+(defn- held "Item name -> how many, in a block's slots." [^GameTestHelper h ^BlockPos pos]
+  (let [^Container slots (.getBlockEntity (.getLevel h) (.absolutePos h pos))]
+    (reduce (fn [found ^ItemStack stack] (if (.isEmpty stack) found (update found (item-key (.getItem stack)) (fnil + 0) (.getCount stack))))
+            {} (map #(.getItem slots (int %)) (range (.getContainerSize slots))))))
+
+(defn- slots-of ^PoolBlockEntity [h pos] (living h pos))
+
+(defn hoppers-feed-a-pool [^GameTestHelper h]
+  (let [top (at 3 3 3) pool (at 3 2 3) bottom (at 3 1 3)]
+    (ground! h)
+    (hopper! h bottom nil 0)
+    (pool! h pool 10000)
+    (hopper! h top Items/IRON_INGOT 5)
+    (until h "iron goes in at the top, three Dewsteel are thrown out into the world, and the rest waits for mana"
+           #(and (= {"gloamroot:dewsteel_ingot" 3} (lying h pool))
+                 (= {"minecraft:iron_ingot" 2} (merge-with + (held h pool) (held h top)))
+                 (= {} (held h bottom))
+                 (= 1000 (mana h pool))))))
+
+(defn a-pool-refuses-what-it-cannot-change [^GameTestHelper h]
+  (let [spots {(at 1 1 1) [:stillpool Items/DIRT "minecraft:dirt"]
+               (at 4 1 1) [:stillpool Items/COBBLESTONE "minecraft:cobblestone"]
+               (at 1 1 4) [:copper_basin Items/IRON_INGOT "minecraft:iron_ingot"]}]
+    (ground! h)
+    (doseq [[^BlockPos pos [kind item]] spots]
+      (put! h pos kind)
+      (.remember (living h pos) {:mana 2000} true)
+      (hopper! h (.above pos) item 3))
+    (.runAfterDelay h 60 (fn []
+                           (doseq [[^BlockPos pos [kind _ path]] spots]
+                             (.assertTrue h (= [{} {path 3}] [(held h pos) (held h (.above pos))]) (str kind " should leave " path " in the hopper")))
+                           (.succeed h)))))
+
+(defn a-heap-holds-the-pool-up
+  "With nobody to pick anything up, a pool on a hopper stops at one full stack, which does not rot."
+  [^GameTestHelper h]
+  (let [pool (at 3 1 3)]
+    (ground! h)
+    (pool! h pool 10000)
+    (drop! h pool (named "gloamroot:dewsteel_ingot") 63)
+    (.setItem (slots-of h pool) PoolBlockEntity/IN (ItemStack. Items/IRON_INGOT 5))
+    (.runAfterDelay h 60 (fn []
+                           (.assertTrue h (= [{"gloamroot:dewsteel_ingot" 64} {"minecraft:iron_ingot" 4}] [(lying h pool) (held h pool)])
+                                        (str "there was room for one more, but found " (lying h pool) " and " (held h pool)))
+                           (.assertTrue h (= 7000 (mana h pool)) "and only that one should be paid for")
+                           (let [heaps (.getEntitiesOfClass (.getLevel h) ItemEntity (.inflate (AABB. (.absolutePos h pool)) 0.6))]
+                             (.assertTrue h (= [-32768] (map #(.getAge ^ItemEntity %) heaps)) "it should lie in one heap that lasts"))
+                           (.succeed h)))))
+
+(defn a-pack-can-add-infusions
+  "The tests bring one of their own: any log, over any wool, becomes 24 sticks for 100 mana."
+  [^GameTestHelper h]
+  (let [thrown (at 1 2 1) fed (at 6 2 6)]
+    (ground! h)
+    (doseq [[^BlockPos pos wool] {thrown "white_wool" fed "red_wool"}]
+      (.setBlock h (.below pos) ^Block (.getValue BuiltInRegistries/BLOCK (Identifier/parse wool)))
+      (pool! h pos 1000))
+    (drop! h (.above ^BlockPos thrown) Items/OAK_LOG 3)
+    (hopper! h (.above ^BlockPos fed) Items/BIRCH_LOG 4)
+    (until h "three logs thrown in should be 72 sticks, and a hopper's pool should stop at two logs' worth, as more would not stack"
+           #(and (= {"minecraft:stick" 72} (lying h thrown)) (= 700 (mana h thrown))
+                 (= {"minecraft:stick" 48} (lying h fed)) (= 800 (mana h fed))
+                 (= {"minecraft:birch_log" 2} (merge-with + (held h fed) (held h (.above ^BlockPos fed))))))))
+
+(defn a-pool-keeps-what-it-holds
+  "Through a save and to the client, and nothing is lost when it is broken."
+  [^GameTestHelper h]
+  (let [pos (at 3 1 3) level (.getLevel h) registry (.registryAccess level)]
+    (ground! h)
+    (put! h pos :stillpool)
+    (let [pool (slots-of h pos)
+          tag  (.saveWithFullMetadata pool registry)]
+      (.setItem pool PoolBlockEntity/IN (ItemStack. Items/IRON_INGOT 5))
+      (doseq [[way saved] {"a save" (.saveWithFullMetadata pool registry)
+                           "the client" (.merge tag (.getUpdateTag pool registry))}]
+        (let [copy (BlockEntity/loadStatic (.getBlockPos pool) (.getBlockState pool) saved registry)]
+          (.assertTrue h (= 5 (.getCount (.getItem ^PoolBlockEntity copy PoolBlockEntity/IN))) (str way " should know what is in it"))))
+      (.destroyBlock level (.absolutePos h pos) false)
+      (.assertTrue h (= 5 (get (lying h pos) "minecraft:iron_ingot")) (str "broken, it should drop all of it, found " (lying h pos)))
+      (.succeed h))))
+
+(defn pipes-feed-a-pool
+  "Through the mod loader's own way of moving items, which other mods use."
+  [^GameTestHelper h]
+  (let [pool (at 3 1 3) flower (at 6 1 6) level (.getLevel h)
+        there   (.absolutePos h pool)
+        dewsteel (named "gloamroot:dewsteel_ingot")
+        push!   (fn [item n] (pipes/push! level there Direction/NORTH item n))
+        pull!   (fn [item n] (pipes/pull! level there Direction/DOWN item n))]
+    (ground! h)
+    (put! h pool :stillpool)
+    (put! h flower :broomsedge)
+    (.assertTrue h (nil? (pipes/push! level (.absolutePos h flower) Direction/NORTH Items/IRON_INGOT 1)) "a flower has no slots")
+    (.assertTrue h (zero? (long (push! Items/DIRT 1))) "dirt should be refused")
+    (.assertTrue h (= 3 (long (push! Items/IRON_INGOT 3))) "iron should go in")
+    (.assertTrue h (zero? (long (pull! Items/IRON_INGOT 3))) "and not come out again as iron")
+    (.remember (living h pool) {:mana 10000} true)
+    (.succeedWhen h (fn []
+                      (.assertTrue h (= {"gloamroot:dewsteel_ingot" 3} (lying h pool)) "it should change, and be thrown out")
+                      (.assertTrue h (zero? (long (pull! dewsteel 64))) "as no pipe can have it")
+                      (.assertTrue h (= {} (held h pool)) "leaving nothing")))))
+
+(defn a-pool-spits-out-what-it-no-longer-changes [^GameTestHelper h]
+  (let [pool (at 3 2 3) stone (at 3 1 3)]
+    (ground! h)
+    (.setBlock h stone (plain "changestone"))
+    (put! h pool :stillpool)
+    (.setItem (slots-of h pool) PoolBlockEntity/IN (ItemStack. Items/COBBLESTONE 4))
+    (.runAfterDelay h 30 (fn []
+                           (.assertTrue h (= [{} {"minecraft:cobblestone" 4}] [(lying h pool) (held h pool)]) "cobblestone should wait in a dry pool")
+                           (.setBlock h stone Blocks/STONE)
+                           (until h "but without the Changestone it should come out"
+                                  #(and (= {"minecraft:cobblestone" 4} (lying h pool)) (= {} (held h pool))))))))
+
+;; --- sweeping up ----------------------------------------------------------
+
+(defn- fill-up! "Every slot of a container, with 64 of something." [^GameTestHelper h ^BlockPos pos ^Item item]
+  (let [^Container slots (.getBlockEntity (.getLevel h) (.absolutePos h pos))]
+    (dotimes [i (.getContainerSize slots)] (.setItem slots i (ItemStack. item 64)))))
+
+(defn a-broomsedge-sweeps-up [^GameTestHelper h]
+  (let [flower (at 1 1 1) chest (at 1 1 2) near (at 5 1 5) far (at 7 1 7)]
+    (ground! h)
+    (put! h flower :broomsedge)
+    (.setBlock h chest Blocks/CHEST)
+    (doseq [pos [near far]] (drop! h pos Items/COBBLESTONE 20))
+    (until h "what lies near should end in the chest, and what lies far should stay"
+           #(and (= {"minecraft:cobblestone" 20} (held h chest) (lying h far)) (= {} (lying h near))))))
+
+(defn a-broomsedge-sorts
+  "Things go where there are some already, and else to whichever has room."
+  [^GameTestHelper h]
+  (let [flower (at 3 1 3) other (at 2 1 3) kin (at 4 1 3)]
+    (ground! h)
+    (put! h flower :broomsedge)
+    (doseq [pos [other kin]] (.setBlock h ^BlockPos pos Blocks/BARREL))
+    (.setItem ^Container (.getBlockEntity (.getLevel h) (.absolutePos h kin)) 5 (ItemStack. Items/DIRT 1))
+    (drop! h (at 3 1 5) Items/DIRT 12)
+    (drop! h (at 5 1 5) Items/STICK 3)
+    (until h "dirt should join the dirt, and sticks go in the first barrel"
+           #(= [{"minecraft:stick" 3} {"minecraft:dirt" 13}] [(held h other) (held h kin)]))))
+
+(defn a-broomsedge-loses-nothing
+  "It leaves what does not fit, or has nowhere to go, and never puts two where one goes."
+  [^GameTestHelper h]
+  ;; All within the test's own box: further out, dropped items may not age.
+  (let [full (at 1 1 1) alone (at 1 1 6) shelf (at 5 1 5) barrel (.east full) books (.east shelf)]
+    (ground! h)
+    (doseq [pos [full alone shelf]] (put! h pos :broomsedge))
+    (.setBlock h barrel Blocks/BARREL)
+    (fill-up! h barrel Items/COBBLESTONE)
+    (.setBlock h books Blocks/CHISELED_BOOKSHELF)
+    (drop! h (at 1 1 3) Items/DIRT 5)
+    (drop! h (at 5 1 3) Items/BOOK 8)
+    (.runAfterDelay h 80 (fn []
+                           (.assertTrue h (= {"minecraft:dirt" 5} (lying h (at 1 1 3))) "dirt that fits nowhere should be left")
+                           (.assertTrue h (= [{"minecraft:book" 6} {"minecraft:book" 2}] [(held h books) (lying h (at 5 1 3))])
+                                        (str "six books should fit on the shelf, found " (held h books) " and " (lying h (at 5 1 3))))
+                           (.succeed h)))))
+
+(defn a-broomsedge-empties-a-pool
+  "The whole line: hopper, pool, flower, barrel."
+  [^GameTestHelper h]
+  (let [pool (at 3 1 3) flower (at 4 1 3) barrel (at 5 1 3)]
+    (ground! h)
+    (pool! h pool 9000)
+    (hopper! h (.above pool) Items/IRON_INGOT 3)
+    (put! h flower :broomsedge)
+    (.setBlock h barrel Blocks/BARREL)
+    (until h "three iron should end as three Dewsteel in the barrel"
+           #(and (= {"gloamroot:dewsteel_ingot" 3} (held h barrel)) (= {} (lying h pool) (held h pool)) (zero? (mana h pool))))))
+
+(defn a-broomsedge-robs-no-pool
+  "What a pool is about to change is the pool's, even if it must wait for mana. Rubbish in it is not."
+  [^GameTestHelper h]
+  (let [pool (at 3 1 3) flower (at 4 1 3) barrel (at 5 1 3)]
+    (ground! h)
+    (pool! h pool 100)
+    (put! h flower :broomsedge)
+    (.setBlock h barrel Blocks/BARREL)
+    (drop! h (.above pool) Items/IRON_INGOT 2)
+    (drop! h (.above pool) Items/DIRT 2)
+    (.runAfterDelay h 80 (fn []
+                           (.assertTrue h (= [{"minecraft:iron_ingot" 2} {"minecraft:dirt" 2}] [(lying h pool) (held h barrel)])
+                                        (str "only the dirt should go, found " (lying h pool) " and " (held h barrel)))
+                           (.succeed h)))))
 
 ;; --- supper and hearth ----------------------------------------------------
 
@@ -324,6 +544,7 @@
    "rainbell"     [2 1 '[gloamroot:rillstar water_bucket]]
    "supperbell"   [3 1 '[gloamroot:mawroot bowl gloamroot:dewsteel_ingot]]
    "hearthbell"   [3 1 '[gloamroot:ashlily furnace gloamroot:dewsteel_ingot]]
+   "broomsedge"   [3 1 '[gloamroot:duskwort hopper gloamroot:dewsteel_ingot]]
    "sporecaster"  [3 3 '[oak_log oak_log oak_log gold_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
    "copper_sporecaster" [3 3 '[oak_log oak_log oak_log copper_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
    "copper_basin" [3 2 '[copper_ingot _ copper_ingot copper_ingot copper_ingot copper_ingot]]
@@ -344,7 +565,7 @@
 
 (defn blocks-drop-themselves [^GameTestHelper h]
   (ground! h)
-  (let [paths ["stillpool" "emberbell" "rainbell" "sporecaster" "changestone" "supperbell" "hearthbell" "copper_sporecaster" "copper_basin"]
+  (let [paths ["stillpool" "emberbell" "rainbell" "sporecaster" "changestone" "supperbell" "hearthbell" "broomsedge" "copper_sporecaster" "copper_basin"]
         spots (map #(at (* 3 (mod % 3)) 1 (* 3 (quot % 3))) (range))]
     (doseq [[path ^BlockPos pos] (map vector paths spots)]
       (.setBlock h pos ^Block (.getValue BuiltInRegistries/BLOCK (registry/id path)))
@@ -355,7 +576,6 @@
 
 ;; --- the wild -------------------------------------------------------------
 
-(defn- plain ^Block [path] (@registry/plain path))
 (defn- greyroot ^Block [] (.getValue BuiltInRegistries/BLOCK (registry/id "greyroot")))
 
 (defn- block-at [^GameTestHelper h ^BlockPos pos] (.getBlock (.getBlockState h pos)))

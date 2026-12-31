@@ -25,7 +25,7 @@ public final class GloamrootNeoForgeClient {
 									new WispParticle(level, x, y, z, dx, dy, dz, sprites.get(random), colour)));
 
 			event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(LivingBlockEntity.type), () ->
-					(BlockEntityRendererProvider<LivingBlockEntity, LivingRenderState>) context -> new LivingRenderer());
+					(BlockEntityRendererProvider<LivingBlockEntity, LivingRenderState>) LivingRenderer::new);
 
 			if (event.getRegistryKey().equals(ClientRegistries.BLOCK_ENTITY_RENDERER)) {
 				Clj.call("gloamroot.client.sky", "register!");

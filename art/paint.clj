@@ -176,6 +176,42 @@
             (petals {:at [8 4 8] :r 1.4 :tex claw :tilt 24})
             (cross flame 5 15)))
 
+  ;; Broomsedge: a besom nobody made, bound by its own root, with its seed ready to fly
+  (let [straw  (assoc green \1 0x4A3220 \2 0x7A5630 \3 0xA67C42 \4 0xCDA765 \r 0x3A2028 \R 0x63343E)
+        stalk  (sprite! "broomsedge_stalk" straw
+                        "................"
+                        "...4...4..4....."
+                        "...3.4.3..3.4..."
+                        "....33.34.3.3..."
+                        "....2343334.3..."
+                        ".....23432332..."
+                        ".....2334332...."
+                        "......23332....."
+                        "......rRRr......"
+                        "......RrrR......"
+                        ".f.....32.....f."
+                        ".ef...232....fe."
+                        "..ee...32...ee.."
+                        "..dee.d32d.eed.."
+                        "...ddeed2eedd..."
+                        ".....dd1ddd.....")
+        sweep  (sprite! "broomsedge_bristles" straw
+                        "4..4..3"
+                        "3.43.43"
+                        ".343.32"
+                        ".23343."
+                        ".23432."
+                        "..332.."
+                        "..232.."
+                        "..122.."
+                        "...1...")
+        seeds  (sprite! "broomsedge_seeds" {\v 0xF6E7BC \u 0xDDBB7C}
+                        "v..v..v" "......." ".u....." ".....u." "......." "......." "......." "......." ".......")
+        spread {:at [8 6.6 8] :r 0.5 :turn 45 :tilt 34}]
+    (model! "broomsedge" (cross stalk 0 0)
+            (petals (assoc spread :tex sweep))
+            (map #(update % :faces dissoc :south) (petals (assoc spread :tex seeds :raise 0.06 :glow 11)))))
+
   ;; Old stone. By day the runes are only a paler line; at night they are the light.
   (let [stone  [0x4B4D4C 0x626462 0x7A7C79 0x949691]
         moss   [0x46562A 0x5C6E34 0x75883F]
@@ -301,6 +337,24 @@
          ".deee..cb..eeed."
          "..ddee.cb.eedd.."
          ".....ddabdd.....")
+
+  (icon! "broomsedge" (assoc green \1 0x4A3220 \2 0x7A5630 \3 0xA67C42 \4 0xCDA765 \r 0x3A2028 \R 0x63343E \v 0xF6E7BC)
+         ".v...v..v...v..."
+         ".4.v.4..4.v.4.v."
+         ".34.434.3434..4."
+         "v.34.3434343.43."
+         "4.2343433434.3.."
+         ".3423433433432.."
+         "..233433433432.."
+         "...2334334332..."
+         "....23343332...."
+         ".....rRRRRr....."
+         ".....RrrrrR....."
+         ".f....2332....f."
+         ".ef....32....fe."
+         "..eed..32..dee.."
+         "...ddeed2eedd..."
+         ".....dd11dd.....")
 
   (icon! "dowsing_twig" {\d 0x2A1C12 \b 0x553A22 \B 0x7C5C38 \g 0x4C6B2C \G 0x6C8C3E \c 0x4A9EAC \w 0xE6FBF8}
          "................"

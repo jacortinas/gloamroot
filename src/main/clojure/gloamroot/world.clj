@@ -1,8 +1,9 @@
 (ns gloamroot.world
   "The seam between the rules and a real Minecraft level. Server thread only."
-  (:require [gloamroot.rules :as rules])
+  (:require [gloamroot.infusions :refer [infusion]]
+            [gloamroot.rules :as rules])
   (:import (java.util Optional)
-           (net.minecraft.core BlockPos Holder)
+           (net.minecraft.core BlockPos Direction Holder)
            (net.minecraft.core.component DataComponents)
            (net.minecraft.core.particles ColorParticleOption ItemParticleOption ParticleTypes)
            (net.minecraft.core.registries BuiltInRegistries)
@@ -10,7 +11,7 @@
            (net.minecraft.server.level ServerLevel)
            (net.minecraft.sounds SoundEvent SoundEvents SoundSource)
            (net.minecraft.tags ItemTags)
-           (net.minecraft.world InteractionHand InteractionResult)
+           (net.minecraft.world Container InteractionHand InteractionResult WorldlyContainer)
            (net.minecraft.world.entity LivingEntity)
            (net.minecraft.world.entity.item ItemEntity)
            (net.minecraft.world.entity.player Player)
@@ -20,13 +21,13 @@
            (net.minecraft.world.item.crafting AbstractCookingRecipe RecipeHolder SingleRecipeInput)
            (net.minecraft.world.level ClipContext ClipContext$Block ClipContext$Fluid Level)
            (net.minecraft.world.level.block AbstractFurnaceBlock Block CropBlock LeavesBlock LevelEvent)
-           (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity)
+           (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity HopperBlockEntity)
            (net.minecraft.world.level.block.state BlockState)
            (net.minecraft.world.level.storage.loot LootContext LootContext$Builder LootParams$Builder)
            (net.minecraft.world.level.storage.loot.parameters LootContextParamSets)
            (net.minecraft.world.phys AABB BlockHitResult HitResult$Type Vec3)
            (net.minecraft.world.phys.shapes CollisionContext)
-           (gloamroot.shell CopperBlock LivingBlockEntity Wisp)))
+           (gloamroot.shell CopperBlock LivingBlockEntity PoolBlockEntity Wisp)))
 
 (set! *warn-on-reflection* true)
 
@@ -98,13 +99,13 @@
 
 ;; --- senses ---------------------------------------------------------------
 
-(defn- crops [level pos reach]
+(defn- crops [level pos [reach rise]]
   (into []
         (filter (fn [p]
                   (let [s (block-state level p)
                         b (.getBlock s)]
                     (and (instance? CropBlock b) (not (.isMaxAge ^CropBlock b s))))))
-        (cube pos reach 1)))
+        (cube pos reach rise)))
 
 (defn- burn-time
   "How long an item burns in a plain furnace, 0 if it does not. Things that leave a bucket behind do not count."
@@ -129,20 +130,118 @@
                     (some-> (f stack) (assoc :id (.getId item)))))))
         (.getEntitiesOfClass level ItemEntity box)))
 
-(defn- around ^AABB [pos reach] (.inflate (AABB. (->pos pos)) (double reach)))
+(defn- around ^AABB [pos [reach rise]] (.inflate (AABB. (->pos pos)) (double reach) (double rise) (double reach)))
+(defn- inside ^AABB [pos] (AABB. (->pos pos)))
 
-(defn- fuel [level pos reach]
-  (lying level (around pos reach) 20
+(defn- fuel [level pos area]
+  (lying level (around pos area) 20
          (fn [stack] (let [burn (long (burn-time level stack))] (when (pos? burn) {:burn burn})))))
 
-(defn- food [level pos reach]
-  (lying level (around pos reach) 20
+(defn- food [level pos area]
+  (lying level (around pos area) 20
          (fn [^ItemStack stack]
            (when-let [^FoodProperties food (.get stack DataComponents/FOOD)]
              {:item (item-id stack) :count (.getCount stack) :value (.nutrition food)}))))
 
-(defn- items-in [level pos]
-  (lying level (around pos 0) 10 (fn [^ItemStack stack] {:item (item-id stack) :count (.getCount stack)})))
+(defn- below [pos] (update pos 1 dec))
+
+(defn- heaps
+  "What a pool has made that still lies in it, or is in the air over it."
+  [^ServerLevel level pos ^ItemStack makes]
+  (into []
+        (filter (fn [^ItemEntity item] (ItemStack/isSameItemSameComponents makes (.getItem item))))
+        (.getEntitiesOfClass level ItemEntity (.expandTowards (inside pos) 0.0 1.0 0.0))))
+
+(defn- times-over
+  "How many more times a pool may make something by itself. When a full stack lies there it stops, or it would
+  go on all night with nobody to pick any of it up."
+  [level pos ^ItemStack makes]
+  (let [there (reduce + (map (fn [^ItemEntity item] (.getCount (.getItem item))) (heaps level pos makes)))]
+    (max 0 (quot (- (.getMaxStackSize makes) (long there)) (.getCount makes)))))
+
+(defn- fed "What a hopper put in a pool, or nil." ^ItemStack [^PoolBlockEntity pool]
+  (let [stack (.getItem pool PoolBlockEntity/IN)] (when-not (.isEmpty stack) stack)))
+
+(defn- offers
+  "What a pool could change. What lies in it goes first, as whoever threw it in may be waiting."
+  [level pos]
+  (let [under (block-state level (below pos))
+        offer (fn [^ItemStack stack] (some-> (infusion level stack under) (assoc :count (.getCount stack))))
+        found (lying level (inside pos) 10 offer)]
+    (if-let [more (some-> (fed (living-at level pos)) offer)]
+      (conj found (assoc more :id :slot :room (times-over level pos (:makes more))))
+      found)))
+
+(defn takes?
+  "Whether a pool can change this, for no more mana than it can ever hold. A hopper may put nothing else in it."
+  [^PoolBlockEntity pool stack]
+  (let [level (.getLevel pool)]
+    (and (instance? ServerLevel level)
+         (if-let [{:keys [price]} (infusion level stack (block-state level (below (pos-> (.getBlockPos pool)))))]
+           (<= (long price) (long (get-in rules/kinds [(.kind pool) :cap])))
+           false))))
+
+(defn- stuck? [level pos]
+  (let [pool (living-at level pos)]
+    (if-let [stack (fed pool)] (not (takes? pool stack)) false)))
+
+(defn- container-beside
+  "What a plant touches on that side, if it holds things."
+  ^Container [^Level level pos ^Direction side]
+  (let [there (.relative (->pos pos) side)]
+    (when (.isLoaded level there) (HopperBlockEntity/getContainerAt level there))))
+
+(defn- space
+  "How many of an item a container would take through one face, and whether it holds some already."
+  [^Container box ^ItemStack stack ^Direction face]
+  (let [sided (when (instance? WorldlyContainer box) box)
+        slots (if sided (.getSlotsForFace ^WorldlyContainer sided face) (range (.getContainerSize box)))]
+    (reduce (fn [found slot]
+              (let [slot  (int slot)
+                    there (.getItem box slot)
+                    kin?  (ItemStack/isSameItemSameComponents there stack)]
+                (if (and (or kin? (.isEmpty there))
+                         (.canPlaceItem box slot stack)
+                         (or (nil? sided) (.canPlaceItemThroughFace ^WorldlyContainer sided slot stack face)))
+                  (-> found
+                      (update :room + (max 0 (- (.getMaxStackSize box stack) (.getCount there))))
+                      (update :kin? #(or % kin?)))
+                  found)))
+            {:room 0 :kin? false}
+            slots)))
+
+(defn- home
+  "Where something goes: into a container that already holds some, or else into any with room."
+  [boxes stack]
+  (let [open (for [[^Direction side box] boxes
+                   :let [found (space box stack (.getOpposite side))]
+                   :when (pos? (long (:room found)))]
+               (assoc found :to side))]
+    (or (first (filter :kin? open)) (first open))))
+
+(defn- wanted?
+  "Whether something lies in a pool that will change it, now or once it has the mana."
+  [level ^ItemEntity item]
+  (let [there (living-at level (pos-> (.blockPosition item)))]
+    (and (instance? PoolBlockEntity there) (takes? there (.getItem item)))))
+
+(defn- litter
+  "The first thing lying about that would fit in a container the plant touches. A second after it fell, so that
+  you see it fall, and not before a player could have it."
+  [^ServerLevel level pos area]
+  (let [boxes (delay (into [] (keep (fn [side] (when-let [box (container-beside level pos side)] [side box]))) (Direction/values)))
+        tried (volatile! #{})]
+    (some (fn [^ItemEntity item]
+            (let [stack (.getItem item)
+                  same  (ItemStack/hashItemAndComponents stack)]
+              (when (and (.isAlive item) (>= (.-tickCount item) 20) (not (.hasPickUpDelay item)) (not (.isEmpty stack))
+                         ;; A hundred of one thing that does not fit are looked at once.
+                         (not (@tried same))
+                         (not (wanted? level item)))
+                (if-let [found (home @boxes stack)]
+                  (assoc found :id (.getId item) :count (.getCount stack))
+                  (do (vswap! tried conj same) nil)))))
+          (.getEntitiesOfClass level ItemEntity (around pos area)))))
 
 (defn- cooks?
   "Whether a furnace holds something it can cook, with room for the result."
@@ -163,8 +262,8 @@
   ^ItemStack [] (ItemStack. Items/COAL))
 
 (defn- furnaces
-  "Furnaces with something to cook, `reach` to the sides and 2 up or down. Asks the chunks, which keep a list."
-  [^ServerLevel level [x y z :as pos] reach]
+  "Furnaces with something to cook. Asks the chunks, which keep a list."
+  [^ServerLevel level [x y z :as pos] [reach rise]]
   (let [chunks (fn [c] (range (bit-shift-right (- (long c) (long reach)) 4) (inc (bit-shift-right (+ (long c) (long reach)) 4))))]
     (vec (for [cx (chunks x), cz (chunks z)
                :let [chunk (.getChunkNow (.getChunkSource level) (int cx) (int cz))]
@@ -174,13 +273,11 @@
                :let [^AbstractFurnaceBlockEntity furnace entity
                      at    (pos-> (.getBlockPos furnace))
                      [dx dy dz] (map #(abs (- (long %1) (long %2))) at pos)]
-               :when (and (<= (long dx) (long reach)) (<= (long dy) 2) (<= (long dz) (long reach)) (cooks? level furnace))
+               :when (and (<= (long dx) (long reach)) (<= (long dy) (long rise)) (<= (long dz) (long reach)) (cooks? level furnace))
                :let [data (.-dataAccess furnace)]]
            {:pos at :lit (.get data 0) :cook (.get data 2) :total (.get data 3)
             ;; Coal cooks 8 things.
             :burn (max 1 (quot (.getBurnDuration furnace level (coal)) 8))}))))
-
-(defn- block-id [level pos] (str (.getKey BuiltInRegistries/BLOCK (.getBlock (block-state level pos)))))
 
 (defn- distance-sq [a b] (reduce + (map #(let [d (- %1 %2)] (* d d)) a b)))
 
@@ -206,17 +303,17 @@
     {:pos pos :mana (rules/mana (.data e)) :room (rules/room (.kind e) (.data e))}))
 
 (defn- sense [^Level level pos kind state]
-  (let [{:keys [reach role]} (rules/kinds kind)]
+  (let [{:keys [area role]} (rules/kinds kind)]
     (cond-> {:now (.getGameTime level) :roll (.nextDouble (.getRandom level))}
       (:link state)                                        (assoc :link (store-at level (:link state)))
-      (and (= kind :emberbell) (rules/hungry? state))      (assoc :fuel (fuel level pos reach))
+      (and (= kind :emberbell) (rules/hungry? state))      (assoc :fuel (fuel level pos area))
       (and (= role :spreader) (rules/loaded? kind state))  (assoc :target (some->> (landing level pos (rules/aim state))
                                                                                    (store-at level)))
-      (= role :pool)                                       (assoc :items (items-in level pos)
-                                                                  :under (block-id level (update pos 1 dec)))
-      (= kind :supperbell)                                 (assoc :food (food level pos reach))
-      (= kind :hearthbell)                                 (assoc :furnaces (furnaces level pos reach))
-      (= kind :rainbell)                                   (assoc :crops (crops level pos reach)))))
+      (= role :pool)                                       (assoc :items (offers level pos) :stuck? (stuck? level pos))
+      (= kind :broomsedge)                                 (assoc :litter (litter level pos area))
+      (= kind :supperbell)                                 (assoc :food (food level pos area))
+      (= kind :hearthbell)                                 (assoc :furnaces (furnaces level pos area))
+      (= kind :rainbell)                                   (assoc :crops (crops level pos area)))))
 
 ;; --- sights ---------------------------------------------------------------
 
@@ -294,29 +391,66 @@
 
 (def ^:private sparks [0x5CE0D8 0xB48CFF 0xFF8FC8 0xFFF2B0])
 
-(defmethod perform! :infuse [^ServerLevel level _kind pos [_ id makes n]]
-  (when-let [[x y z :as from] (take-item! level id n)]
-    (let [item       (item-named makes)
-          [px py pz] (middle pos)
-          up         [px (+ (double py) 1.0) pz]]
-      ;; It leaps out of the mana and falls back in, ready to be picked up.
-      (.addFreshEntity level (doto (ItemEntity. level (double px) (double py) (double pz) (ItemStack. item (int n)) 0.0 0.25 0.0)
-                               (.setDefaultPickUpDelay)))
-      ;; Mana spirals in from the rim, then bursts upwards in every colour.
-      (dotimes [i 12]
-        (let [a (* 2.0 Math/PI (/ i 12.0))]
-          (wisps level [(+ (double px) (* 0.65 (Math/cos a))) (+ (double py) 0.1) (+ (double pz) (* 0.65 (Math/sin a)))]
-                 from (color :stillpool) 1)))
-      (doseq [hue sparks] (splash level up hue 3 0.9) (wisps level from up hue 1))
-      (sound! level pos SoundEvents/AMETHYST_BLOCK_CHIME 1.0 (+ 0.7 (* 0.3 (rand))))
-      (sound! level pos SoundEvents/BREWING_STAND_BREW 0.35 1.7))))
+(defn- leap!
+  "Throws what a pool has made up out of the mana. It falls back in, ready to be picked up, and if it `lasts` it
+  lies there until it is."
+  [^ServerLevel level pos ^ItemStack makes n lasts?]
+  (let [[x y z] (middle pos)]
+    (loop [left (* (long n) (.getCount makes))]
+      (when (pos? left)
+        (let [some (min left (.getMaxStackSize makes))]
+          (let [item (ItemEntity. level (double x) (double y) (double z) (.copyWithCount makes (int some)) 0.0 0.25 0.0)]
+            (.setDefaultPickUpDelay item)
+            (when lasts? (.setUnlimitedLifetime item))
+            (.addFreshEntity level item))
+          (recur (- left some)))))))
 
-(defmethod perform! :refuse [level _kind _pos [_ id]]
+(defn- heap!
+  "Adds to what a pool has already made, and makes the heap hop, or starts one. Nobody may be near, so it never rots."
+  [^ServerLevel level pos ^ItemStack makes n]
+  (if-let [^ItemEntity heap (first (heaps level pos makes))]
+    (do (.setItem heap (.copyWithCount makes (int (+ (.getCount (.getItem heap)) (* (long n) (.getCount makes))))))
+        (.setUnlimitedLifetime heap)
+        (.setDeltaMovement heap 0.0 0.25 0.0)
+        (set! (.-needsSync heap) true))
+    (leap! level pos makes n true)))
+
+(defn- swirl! "Mana spirals in from a pool's rim." [level pos to n]
+  (let [[x y z] (middle pos)]
+    (dotimes [i n]
+      (let [a (* 2.0 Math/PI (/ i (double n)))]
+        (wisps level [(+ (double x) (* 0.65 (Math/cos a))) (+ (double y) 0.1) (+ (double z) (* 0.65 (Math/sin a)))]
+               to (color :stillpool) 1)))))
+
+(defmethod perform! :infuse [^ServerLevel level kind pos [_ id makes n]]
+  (let [^PoolBlockEntity pool (living-at level pos)]
+    (if (= :slot id)
+      ;; This may go on all day, so it is quieter.
+      (do (.removeItem pool PoolBlockEntity/IN (int n))
+          (heap! level pos makes n)
+          (swirl! level pos (surface pos (rules/fullness kind (.data pool))) 4)
+          (sound! level pos SoundEvents/AMETHYST_BLOCK_CHIME 0.25 (+ 0.7 (* 0.3 (rand)))))
+      (when-let [from (take-item! level id n)]
+        (let [up (update (middle pos) 1 + 1.0)]
+          (leap! level pos makes n false)
+          ;; Then it bursts upwards in every colour.
+          (swirl! level pos from 12)
+          (doseq [hue sparks] (splash level up hue 3 0.9) (wisps level from up hue 1))
+          (sound! level pos SoundEvents/AMETHYST_BLOCK_CHIME 1.0 (+ 0.7 (* 0.3 (rand))))
+          (sound! level pos SoundEvents/BREWING_STAND_BREW 0.35 1.7))))))
+
+(defmethod perform! :refuse [^ServerLevel level kind pos [_ id]]
   ;; Red, like the twig's line when a shot will not land.
-  (let [item (.getEntity ^ServerLevel level (int id))]
-    (when item
-      (let [from [(.getX item) (+ (.getY item) 0.35) (.getZ item)]]
-        (wisps level from (update from 1 + 0.35) 0xFF5A4A 1)))))
+  (when-let [from (if (= :slot id)
+                    (surface pos (rules/fullness kind (.data (living-at level pos))))
+                    (when-let [item (.getEntity level (int id))]
+                      [(.getX item) (+ (.getY item) 0.35) (.getZ item)]))]
+    (wisps level from (update from 1 + 0.35) 0xFF5A4A 1)))
+
+(defmethod perform! :spit [level _kind pos _]
+  (let [^PoolBlockEntity pool (living-at level pos)
+        stack (.removeItem pool PoolBlockEntity/IN (.getCount (.getItem pool PoolBlockEntity/IN)))]
+    (leap! level pos stack 1 true)))
 
 (defn- crumbs! [^ServerLevel level [x y z] item n]
   (let [item (item-named item)]
@@ -381,6 +515,28 @@
 (defmethod perform! :take [level _kind pos [_ from amount]]
   (when-let [full (change-mana! level from #(- (long %) (long amount)))]
     (wisps level (surface from full) (blossom pos) (color :stillpool) 6)))
+
+(defn- put-in!
+  "Puts up to n of an item in a container, one by one as a hopper does, for some slots hold no more than one.
+  Returns how many went in."
+  [box ^ItemStack stack n face]
+  (loop [done 0]
+    (if (and (< done (long n)) (.isEmpty (HopperBlockEntity/addItem nil box (.copyWithCount stack 1) face)))
+      (recur (inc done))
+      done)))
+
+(defmethod perform! :sweep [^ServerLevel level kind pos [_ id n ^Direction to]]
+  (let [item (.getEntity level (int id))
+        box  (container-beside level pos to)]
+    (when (and box (instance? ItemEntity item))
+      (let [stack (.copy (.getItem ^ItemEntity item))
+            done  (long (put-in! box stack n (.getOpposite to)))]
+        (when (pos? done)
+          (let [from (take-item! level id done)]
+            (crumbs! level from (item-id stack) 3)
+            (wisps level from (blossom pos) (color kind) 5)
+            (wisps level (blossom pos) (middle (pos-> (.relative (->pos pos) to))) (color kind) 2)
+            (sound! level pos SoundEvents/ITEM_PICKUP 0.15 (+ 0.7 (* 0.4 (rand))))))))))
 
 (defmethod perform! :rain [^ServerLevel level kind pos [_ crop]]
   (let [state (block-state level crop)

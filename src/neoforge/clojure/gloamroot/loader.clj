@@ -2,18 +2,21 @@
   "Everything the mod asks of its mod loader. This is NeoForge's; Fabric has its own, with the same functions."
   (:import (java.util.function Consumer)
            (net.minecraft.server.level ServerLevel)
-           (net.minecraft.world InteractionResult)
+           (net.minecraft.world InteractionResult WorldlyContainer)
            (net.minecraft.world.item CreativeModeTabs)
            (net.minecraft.world.level ItemLike)
+           (net.minecraft.world.level.block Block)
            (net.neoforged.bus.api IEventBus)
            (net.neoforged.fml ModLoadingContext)
            (net.neoforged.fml.loading FMLEnvironment)
+           (net.neoforged.neoforge.capabilities Capabilities$Item IBlockCapabilityProvider RegisterCapabilitiesEvent)
            (net.neoforged.neoforge.common NeoForge)
            (net.neoforged.neoforge.event BuildCreativeModeTabContentsEvent RegisterCommandsEvent)
            (net.neoforged.neoforge.event.entity.living LivingIncomingDamageEvent)
            (net.neoforged.neoforge.event.entity.player PlayerInteractEvent$RightClickBlock)
            (net.neoforged.neoforge.event.server ServerStartedEvent ServerStoppedEvent)
-           (net.neoforged.neoforge.event.tick LevelTickEvent$Post)))
+           (net.neoforged.neoforge.event.tick LevelTickEvent$Post)
+           (net.neoforged.neoforge.transfer.item WorldlyContainerWrapper)))
 
 (set! *warn-on-reflection* true)
 
@@ -32,6 +35,17 @@
                (fn [^BuildCreativeModeTabContentsEvent e]
                  (when (= CreativeModeTabs/NATURAL_BLOCKS (.getTabKey e))
                    (doseq [^ItemLike thing things] (.accept e thing))))))
+
+(defn open-to-pipes!
+  "Lets other mods' pipes reach the slots of these blocks. Hoppers find them by themselves."
+  [blocks]
+  (in-loading! RegisterCapabilitiesEvent
+               (fn [^RegisterCapabilitiesEvent e]
+                 (.registerBlock e Capabilities$Item/BLOCK
+                                 (reify IBlockCapabilityProvider
+                                   (getCapability [_ _level _pos _state entity side]
+                                     (when (instance? WorldlyContainer entity) (WorldlyContainerWrapper. entity side))))
+                                 (into-array Block blocks)))))
 
 (defn on-use-block!
   "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did."

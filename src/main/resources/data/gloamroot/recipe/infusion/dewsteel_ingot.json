@@ -1,0 +1,8 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:iron_ingot",
+	"mana": 3000,
+	"result": {
+		"id": "gloamroot:dewsteel_ingot"
+	}
+}

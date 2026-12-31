@@ -1,0 +1,9 @@
+{
+	"type": "gloamroot:infusion",
+	"ingredient": "minecraft:writable_book",
+	"under": "gloamroot:changestone",
+	"mana": 6000,
+	"result": {
+		"id": "minecraft:name_tag"
+	}
+}

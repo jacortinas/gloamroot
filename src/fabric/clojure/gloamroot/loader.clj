@@ -23,6 +23,10 @@
                (modifyOutput [_ output]
                  (doseq [^ItemLike thing things] (.accept ^FabricCreativeModeTabOutput output thing))))))
 
+(defn open-to-pipes!
+  "Lets other mods' pipes reach the slots of these blocks. Fabric sees to that for anything a hopper can reach."
+  [_blocks])
+
 (defn on-use-block!
   "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did."
   [f]

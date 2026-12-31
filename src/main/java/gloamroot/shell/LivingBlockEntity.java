@@ -51,7 +51,12 @@ public class LivingBlockEntity extends BlockEntity {
 		data = next;
 		setChanged();
 
-		if (sync && level != null) {
+		if (sync) show();
+	}
+
+	/** Sends it to the players nearby. */
+	protected void show() {
+		if (level != null && !level.isClientSide()) {
 			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
 		}
 	}
