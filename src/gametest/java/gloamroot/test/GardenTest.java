@@ -406,4 +406,19 @@ public final class GardenTest {
 	public void aCasterTellsWhichWayABurstCame(GameTestHelper helper) {
 		run("a-caster-tells-which-way-a-burst-came", helper);
 	}
+
+	@GameTest(maxTicks = 150, padding = 32)
+	public void whatAnotherModHoldsStaysPut(GameTestHelper helper) {
+		run("what-another-mod-holds-stays-put", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void nothingButTheCanopyGrowsInTheAllbough(GameTestHelper helper) {
+		run("nothing-but-the-canopy-grows-in-the-allbough", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void otherModsKnowOurMaterials(GameTestHelper helper) {
+		run("other-mods-know-our-materials", helper);
+	}
 }

@@ -5,6 +5,7 @@
            (net.minecraft.core BlockPos Direction)
            (net.minecraft.server.level ServerLevel)
            (net.minecraft.world InteractionResult WorldlyContainer)
+           (net.minecraft.world.entity.item ItemEntity)
            (net.minecraft.world.item CreativeModeTabs)
            (net.minecraft.world.item.crafting RecipeType)
            (net.minecraft.world.level GameType ItemLike Level)
@@ -100,3 +101,6 @@
 
 (defn may-place? "Whether no other mod forbids a player to put a block there." [^Level level player ^BlockPos pos]
   (not (EventHooks/onBlockPlace player (BlockSnapshot/create (.dimension level) level pos) Direction/UP)))
+
+(defn held-in-place? "Whether another mod asks that nothing carries this off. Magnets of all kinds heed the same mark." [^ItemEntity item]
+  (.getBooleanOr (.getPersistentData item) "PreventRemoteMovement" false))

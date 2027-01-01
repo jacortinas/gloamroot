@@ -85,3 +85,6 @@
   "Whether no other mod forbids a player to put a block there. Fabric has no such question, but who may not break may not build."
   [level player pos]
   (may-break? level player pos))
+
+(defn held-in-place? "Whether another mod asks that nothing carries this off. Mods on Fabric have no mark for it." [_item]
+  false)

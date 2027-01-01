@@ -18,14 +18,16 @@
            (net.minecraft.gametest.framework GameTestHelper)
            (net.minecraft.nbt NbtOps TagParser)
            (net.minecraft.world.entity.decoration ItemFrame)
+           (net.minecraft.world.entity MobCategory)
            (net.minecraft.world.entity.item ItemEntity)
            (net.minecraft.world Container InteractionHand)
            (net.minecraft.world.item Item ItemStack Items)
            (net.minecraft.world.item.component BlockItemStateProperties)
            (net.minecraft.world.item.crafting CraftingInput Recipe RecipeHolder RecipeType)
            (net.minecraft.resources Identifier ResourceKey)
+           (net.minecraft.tags TagKey)
            (net.minecraft.world.level GameType)
-           (net.minecraft.world.level.biome Biome)
+           (net.minecraft.world.level.biome Biome BiomeResolver Biomes FixedBiomeSource)
            (net.minecraft.world.level.block AbstractFurnaceBlock Block Blocks ComparatorBlock CropBlock FarmlandBlock RedstoneLampBlock
                                             SaplingBlock)
            (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity BlockEntity HopperBlockEntity)
@@ -33,7 +35,7 @@
            (net.minecraft.world.level.block.state.properties BlockStateProperties)
            (net.minecraft.world.level.levelgen.placement PlacedFeature)
            (net.minecraft.world.phys AABB BlockHitResult Vec3)
-           (gloamroot.shell CopperBlock Greyroot LivingBlockEntity PoolBlockEntity)))
+           (gloamroot.shell CanopyGenerator CopperBlock Greyroot LivingBlockEntity PoolBlockEntity)))
 
 (set! *warn-on-reflection* true)
 
@@ -1413,3 +1415,59 @@
                    "eval should see the same Minecraft classes the game runs on")
       (finally (alter-var-root #'rules/fullness (constantly old))))
     (.succeed h)))
+
+;; --- beside other mods ----------------------------------------------------
+
+(defn what-another-mod-holds-stays-put
+  "A Broomsedge and a Foxglove leave alone what bears another mod's mark, and take what does not."
+  [^GameTestHelper h]
+  (let [flower (at 0 1 0) chest (at 0 1 1) patch (at 7 0 7)
+        held?  (atom nil)]
+    (plot! h [patch])
+    (drop! h (at 5 1 3) Items/OAK_SAPLING 1)
+    (put! h flower :broomsedge)
+    (.setBlock h chest Blocks/CHEST)
+    (drop! h (at 0 1 3) Items/COBBLESTONE 1)
+    (doseq [item (.getEntitiesOfClass (.getLevel h) ItemEntity (.inflate (AABB. (.absolutePos h (at 3 1 3))) 5.0))]
+      (reset! held? (pipes/hold-in-place! item)))
+    (drop! h (at 0 1 4) Items/DIRT 1)
+    (.runAfterDelay h 110 (fn []
+                            (.assertTrue h (some? @held?) "the test should have found what it dropped")
+                            (.assertTrue h (boolean (contains? (held h chest) "minecraft:dirt")) "what nobody holds should be swept up")
+                            (.assertTrue h (boolean (= (not @held?) (contains? (held h chest) "minecraft:cobblestone"))) "and what is held should not")
+                            (.assertTrue h (boolean (or (not @held?) (= Blocks/AIR (block-at h (.above patch))))) "nor planted")
+                            (.succeed h)))))
+
+(defn nothing-but-the-canopy-grows-in-the-allbough
+  "Plains are full of grass, flowers, ore and sheep, and other mods can add as much to any biome. The Allbough's generator
+  brings none of it, even told that it is plains."
+  [^GameTestHelper h]
+  (let [level  (.getLevel h)
+        plains (.getOrThrow (.lookupOrThrow (.registryAccess level) Registries/BIOME) Biomes/PLAINS)
+        canopy (CanopyGenerator. (FixedBiomeSource. plains))
+        ;; Far from every other test.
+        middle (.offset (.absolutePos h (at 0 0 0)) 3000 0 3000)
+        chunk  (.getChunkAt level middle)
+        corner (.getPos chunk)
+        spots  (vec (for [x (range 16) z (range 16) y (range (.getMinY level) (+ (.getMinY level) 40))]
+                      (BlockPos. (+ (.getMinBlockX corner) (int x)) (int y) (+ (.getMinBlockZ corner) (int z)))))
+        stone? (fn [pos] (= Blocks/STONE (.getBlock (.getBlockState chunk pos))))]
+    (doseq [x [-16 0 16] z [-16 0 16]] (.getChunkAt level (.offset middle (int x) 0 (int z))))
+    ;; What is added to a chunk depends on the biomes in it, not only on those the generator knows. Ore needs stone.
+    (.fillBiomes chunk (reify BiomeResolver (getBiome [_ _ _ _] plains)))
+    (doseq [pos spots] (.setBlockState chunk pos (.defaultBlockState Blocks/STONE) 0))
+    (.applyBiomeDecoration canopy level chunk (.structureManager level))
+    (.assertTrue h (every? stone? spots) "the stone should still be only stone")
+    (doseq [category [MobCategory/CREATURE MobCategory/MONSTER]]
+      (.assertTrue h (.isEmpty (.getMobsAt canopy level (.structureManager level) category middle)) "and nothing should spawn"))
+    (.succeed h)))
+
+(defn other-mods-know-our-materials
+  "By the tags that all mods share."
+  [^GameTestHelper h]
+  (doseq [[item tags] {"dewsteel_ingot" ["ingots" "ingots/dewsteel"] "dewpearl" ["gems" "gems/dewpearl"]}
+          tag tags]
+    (.assertTrue h (.is (ItemStack. ^Item (@registry/items item))
+                        (TagKey/create Registries/ITEM (Identifier/fromNamespaceAndPath "c" tag)))
+                 (str item " should be in c:" tag)))
+  (.succeed h))

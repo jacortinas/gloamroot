@@ -215,6 +215,10 @@
        (rules/patience kind soil (.contains tags made))
        (if (.contains tags spared) (long rules/reprieve) 0))))
 
+(defn- loose? "Whether a plant may carry a thing off. Some may never be picked up, and another mod may be holding one where it lies."
+  [^ItemEntity item]
+  (not (or (= 32767 (.-pickupDelay item)) (loader/held-in-place? item))))
+
 (defn- fuel [level pos area]
   (lying level (around pos area) (partial lain :emberbell (soil level pos))
          (fn [stack] (let [burn (long (burn-time level stack))] (when (pos? burn) {:burn burn})))))
@@ -334,8 +338,7 @@
             (keep (fn [^ItemEntity item]
                     (let [stack (.getItem item)]
                       (when (and (.isAlive item) (not (.isEmpty stack)) (<= 0 (lain kind soil item))
-                                 ;; Some things in the world may never be picked up.
-                                 (not= 32767 (.-pickupDelay item))
+                                 (loose? item)
                                  (not (wanted? level item))
                                  (fits? stack))
                         (.getId item)))))
@@ -377,7 +380,7 @@
             (keep (fn [^ItemEntity item]
                     (let [stack (.getItem item)]
                       (when (and (.isAlive item) (instance? BlockItem (.getItem stack)) (<= 0 (lain kind soil item))
-                                 (not= 32767 (.-pickupDelay item))
+                                 (loose? item)
                                  (not (wanted? level item))
                                  (rules/welcome? nil (boolean (some (fn [^ItemStack shown] (ItemStack/isSameItem stack shown)) labels)) (some? (seq labels))))
                         (when-let [at (bed level pos @beds stack)] [(.getId item) at])))))
