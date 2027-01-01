@@ -111,10 +111,14 @@ without mana, but with some it reaches 8 blocks, for 1 mana each. It draws from 
 blocks, for 24 mana each, and fly on with what is left. What they cut drops where it stood. They take whatever a diamond tool could,
 but nothing that holds mana. Right-click with an empty hand to take it off again.
 
+**On a server,** neither touches land that isn't yours to change, such as around the spawn point or in a claim. The player who last
+placed, aimed or fitted a Strandcaster answers for what it bites, and whoever placed a Foxglove for what it plants, online or not.
+
 **A tree farm with no redstone:** a row of dirt for saplings, with Foxgloves and Rainbells in a row on either side of it. At each end stands
 a tower of seven Strandcasters. They pass the same mana across, up and back again, and the last sends it down to the first. Those
 that shoot across wear a Gnawthorn. Glowstone on top keeps the trees from growing past seven blocks and gives them light. A
-caster beside a Stillpool tops it up, and a Broomsedge fetches the wood. It lives on its own saplings. The game tests build this farm, in
+caster beside a Stillpool tops it up, and a Broomsedge fetches the wood. It lives on its own saplings. Throw in about
+20 to start it and keep a few back, as with bad luck it can still run out. The game tests build this farm, in
 [`tree_farm.clj`](src/gametest/clojure/gloamroot/tree_farm.clj).
 
 **Hollow Crate:** a hopper or pipe puts things in, and they fall out below at once, all together and without a push, as long as nothing

@@ -1,18 +1,21 @@
 (ns gloamroot.loader
   "Everything the mod asks of its mod loader. This is NeoForge's; Fabric has its own, with the same functions."
-  (:import (java.util.function Consumer)
+  (:import (com.mojang.authlib GameProfile)
+           (java.util.function Consumer)
+           (net.minecraft.core BlockPos Direction)
            (net.minecraft.server.level ServerLevel)
            (net.minecraft.world InteractionResult WorldlyContainer)
            (net.minecraft.world.item CreativeModeTabs)
            (net.minecraft.world.item.crafting RecipeType)
-           (net.minecraft.world.level ItemLike)
+           (net.minecraft.world.level GameType ItemLike Level)
            (net.minecraft.world.level.block Block)
            (net.neoforged.bus.api IEventBus)
            (net.neoforged.fml ModLoadingContext)
            (net.neoforged.fml.loading FMLEnvironment)
            (net.neoforged.neoforge.capabilities Capabilities$Item IBlockCapabilityProvider RegisterCapabilitiesEvent)
-           (net.neoforged.neoforge.common NeoForge)
-           (net.neoforged.neoforge.event BuildCreativeModeTabContentsEvent OnDatapackSyncEvent RegisterCommandsEvent)
+           (net.neoforged.neoforge.common CommonHooks NeoForge)
+           (net.neoforged.neoforge.common.util BlockSnapshot FakePlayerFactory)
+           (net.neoforged.neoforge.event EventHooks BuildCreativeModeTabContentsEvent OnDatapackSyncEvent RegisterCommandsEvent)
            (net.neoforged.neoforge.event.entity.living LivingIncomingDamageEvent)
            (net.neoforged.neoforge.event.entity.player PlayerInteractEvent$RightClickBlock)
            (net.neoforged.neoforge.event.server ServerStartedEvent ServerStoppedEvent)
@@ -83,3 +86,14 @@
 (defn on-server! "Calls (started server), and (stopped) once it is gone." [started stopped]
   (in-game! ServerStartedEvent (fn [^ServerStartedEvent e] (started (.getServer e))))
   (in-game! ServerStoppedEvent (fn [_] (stopped))))
+
+(defn stand-in
+  "A player who acts for another, who may be far away or offline. Mods that guard land know them by their id."
+  [^ServerLevel level id]
+  (FakePlayerFactory/get level (GameProfile. id "[Gloamroot]")))
+
+(defn may-break? "Whether no other mod forbids a player to break that block." [^Level level player ^BlockPos pos]
+  (not (.isCanceled (CommonHooks/fireBlockBreak level GameType/SURVIVAL player pos (.getBlockState level pos)))))
+
+(defn may-place? "Whether no other mod forbids a player to put a block there." [^Level level player ^BlockPos pos]
+  (not (EventHooks/onBlockPlace player (BlockSnapshot/create (.dimension level) level pos) Direction/UP)))

@@ -45,7 +45,7 @@
           (map vector foxgloves (repeat :foxglove))
           (map vector rainbells (repeat :rainbell))))
 
-(def thrown-in "How many saplings it starts with." 10)
+(def thrown-in "How many saplings it starts with." 20)
 
 (def ^:private vanilla {:sandstone Blocks/SANDSTONE, :dirt Blocks/DIRT, :glowstone Blocks/GLOWSTONE, :chest Blocks/CHEST})
 

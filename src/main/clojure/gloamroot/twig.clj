@@ -43,6 +43,7 @@
     (cond
       (and caster (= caster pos)) (do (swap! chosen dissoc id) :released)
       caster                      (do (swap! chosen dissoc id)
+                                      (world/answer-for! level caster player)
                                       (if (world/aim-at! level caster (point level pos hit)) :aimed :missed))
       (caster? level pos)         (do (swap! chosen assoc id [here pos])
                                       (world/greet level pos [(.getX player) (+ (.getY player) 1.0) (.getZ player)])
@@ -83,14 +84,18 @@
       (when change
         (when (instance? ServerLevel level)
           (when worn (.consume stack 1 player))
+          (world/answer-for! level pos player)
           (hand-back! player (world/fit! level pos worn)))
         true))))
 
-(defn register! [^Item twig]
-  (loader/on-use-block!
-   (fn [^Player player level hand hit]
-     (cond
-       (.isSpectator player) nil
-       (.is (.getItemInHand player hand) twig) (do (when (instance? ServerLevel level) (touch! level player hit)) true)
-       :else (let [pos (world/pos-> (.getBlockPos ^BlockHitResult hit))]
-               (or (prune player level hand pos) (fit player level hand pos twig)))))))
+(defn click!
+  "What a click on a block does to a garden. Returns true if that was all it did."
+  [twig ^Player player level hand hit]
+  (cond
+    ;; Who may not build, such as in adventure mode, may not change a garden either. Spectators are among them.
+    (not (.mayBuild player)) nil
+    (.is (.getItemInHand player hand) ^Item twig) (do (when (instance? ServerLevel level) (touch! level player hit)) true)
+    :else (let [pos (world/pos-> (.getBlockPos ^BlockHitResult hit))]
+            (or (prune player level hand pos) (fit player level hand pos twig)))))
+
+(defn register! [twig] (loader/on-use-block! (partial click! twig)))

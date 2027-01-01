@@ -1,19 +1,23 @@
 (ns gloamroot.loader
   "Everything the mod asks of its mod loader. This is Fabric's; NeoForge has its own, with the same functions."
-  (:import (net.fabricmc.fabric.api.command.v2 CommandRegistrationCallback)
+  (:import (com.mojang.authlib GameProfile)
+           (net.fabricmc.fabric.api.command.v2 CommandRegistrationCallback)
            (net.fabricmc.fabric.api.creativetab.v1 CreativeModeTabEvents CreativeModeTabEvents$ModifyOutput
                                                    FabricCreativeModeTabOutput)
+           (net.fabricmc.fabric.api.entity FakePlayer)
            (net.fabricmc.fabric.api.entity.event.v1 ServerLivingEntityEvents ServerLivingEntityEvents$AllowDamage)
            (net.fabricmc.fabric.api.event.lifecycle.v1 ServerLifecycleEvents ServerLifecycleEvents$ServerStarted
                                                        ServerLifecycleEvents$ServerStopped ServerTickEvents
                                                        ServerTickEvents$EndLevelTick)
-           (net.fabricmc.fabric.api.event.player UseBlockCallback)
+           (net.fabricmc.fabric.api.event.player PlayerBlockBreakEvents PlayerBlockBreakEvents$Before UseBlockCallback)
            (net.fabricmc.fabric.api.event.registry FabricRegistry)
            (net.fabricmc.fabric.api.recipe.v1.sync RecipeSynchronization)
            (net.fabricmc.loader.api FabricLoader)
+           (net.minecraft.core BlockPos)
+           (net.minecraft.server.level ServerLevel)
            (net.minecraft.world InteractionResult)
            (net.minecraft.world.item CreativeModeTabs)
-           (net.minecraft.world.level ItemLike)))
+           (net.minecraft.world.level ItemLike Level)))
 
 (set! *warn-on-reflection* true)
 
@@ -61,3 +65,17 @@
              (reify ServerLifecycleEvents$ServerStarted (onServerStarted [_ server] (started server))))
   (.register ServerLifecycleEvents/SERVER_STOPPED
              (reify ServerLifecycleEvents$ServerStopped (onServerStopped [_ _] (stopped)))))
+
+(defn stand-in
+  "A player who acts for another, who may be far away or offline. Mods that guard land know them by their id."
+  [^ServerLevel level id]
+  (FakePlayer/get level (GameProfile. id "[Gloamroot]")))
+
+(defn may-break? "Whether no other mod forbids a player to break that block." [^Level level player ^BlockPos pos]
+  (.beforeBlockBreak ^PlayerBlockBreakEvents$Before (.invoker PlayerBlockBreakEvents/BEFORE)
+                     level player pos (.getBlockState level pos) (.getBlockEntity level pos)))
+
+(defn may-place?
+  "Whether no other mod forbids a player to put a block there. Fabric has no such question, but who may not break may not build."
+  [level player pos]
+  (may-break? level player pos))

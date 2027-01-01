@@ -372,6 +372,21 @@ public final class GardenTest {
 		run("a-foxglove-can-look-closely", helper);
 	}
 
+	@GameTest(maxTicks = 300, padding = 32)
+	public void aBiteMindsWhoseLandItIs(GameTestHelper helper) {
+		run("a-bite-minds-whose-land-it-is", helper);
+	}
+
+	@GameTest(maxTicks = 400, padding = 32)
+	public void aFoxgloveMindsWhoseLandItIs(GameTestHelper helper) {
+		run("a-foxglove-minds-whose-land-it-is", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void visitorsChangeNothing(GameTestHelper helper) {
+		run("visitors-change-nothing", helper);
+	}
+
 	@GameTest(maxTicks = 20, padding = 32)
 	public void oldNamesStillWork(GameTestHelper helper) {
 		run("old-names-still-work", helper);

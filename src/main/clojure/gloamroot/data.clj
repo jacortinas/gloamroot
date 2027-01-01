@@ -41,6 +41,7 @@
    :shot    shot?
    :fitted  fitting?
    :exact   boolean?
+   :owner   uuid?
    :hit     #(and (shot? %) (contains? #{0 1 2 3 4} (:lit %)))
    ;; Four from a plus, and four more if it was turned while they flew.
    :shots   #(and (vector? %) (<= 1 (count %) 8) (every? shot? %))

@@ -1,8 +1,9 @@
 (ns gloamroot.world
   "The seam between the rules and a real Minecraft level. Server thread only."
   (:require [gloamroot.infusions :refer [infusion]]
+            [gloamroot.loader :as loader]
             [gloamroot.rules :as rules])
-  (:import (java.util Optional)
+  (:import (java.util Optional UUID)
            (net.minecraft.core BlockPos Direction Holder)
            (net.minecraft.core.component DataComponents)
            (net.minecraft.core.particles ColorParticleOption ItemParticleOption ParticleTypes)
@@ -545,6 +546,26 @@
   (doseq [dir (rules/arms (.data (living-at level pos)))]
     (show-line level pos dir (color :strandcaster) (if (landing level pos dir) 1000 10))))
 
+;; --- whose doing it is ----------------------------------------------------
+
+(def ^:private nobody "Who answers for what no player set up, such as a caster from a command. No land is theirs."
+  (UUID/nameUUIDFromBytes (.getBytes "gloamroot")))
+
+(defn- allowed?
+  "Whether whoever answers for a block may change another place, as far as the game and other mods say: spawn protection,
+  the world's border, and land that somebody has claimed. They need not be online. `ask` is the loader's question."
+  [^ServerLevel level ^LivingBlockEntity self pos ask]
+  (let [player ^ServerPlayer (loader/stand-in level (:owner (.data self) nobody))
+        at     (->pos pos)]
+    (and (.mayInteract player level at) (ask level player at))))
+
+(defn answer-for!
+  "From now on this player answers for what a caster bites or a Foxglove plants. Whoever aims or fits a caster does, and not
+  only whoever placed it, or a stranger could turn it on its owner's house."
+  [level pos ^Player player]
+  (when-let [self (living-at level pos)]
+    (.remember self (assoc (.data self) :owner (.getUUID player)) false)))
+
 ;; --- effects --------------------------------------------------------------
 
 (defn- change-mana!
@@ -770,7 +791,7 @@
   ;; Not everything will stand everywhere, so it goes on to the next thing until one does.
   (when-not (some (fn [[id at]]
                     (let [item (.getEntity level (int id))]
-                      (when (and (instance? ItemEntity item) (.isAlive item))
+                      (when (and (instance? ItemEntity item) (.isAlive item) (allowed? level (living-at level pos) at loader/may-place?))
                         (let [stack (.copyWithCount (.getItem ^ItemEntity item) 1)]
                           (when (.consumesAction (.place ^BlockItem (.getItem stack) (placing level pos at stack)))
                             (wisps level (take-item! level id 1) (blossom pos) (color kind) 3)
@@ -818,12 +839,14 @@
     (let [kind (.kind self)
           [outcome where :as found] (travel level kind pos shot age false)]
       (cond
-        (not= :biting outcome)              [shot found]
-        (bite! level where (rules/tint shot)) (let [next (rules/bitten shot)]
-                                                (.remember self (assoc (.data self) :shot next) true)
-                                                (recur next))
-        ;; Something else forbids it.
-        :else                               [shot [:splashed (middle where)]]))))
+        (not= :biting outcome) [shot found]
+        (and (allowed? level self where loader/may-break?)
+             (bite! level where (rules/tint shot)))
+        (let [next (rules/bitten shot)]
+          (.remember self (assoc (.data self) :shot next) true)
+          (recur next))
+        ;; It is somebody else's, or something else forbids it.
+        :else                  [shot [:splashed (middle where)]]))))
 
 (defn- fly!
   "Follows a block's bursts for one tick, and gives their mana to whatever they reach."
@@ -978,9 +1001,11 @@
   (show-path level pos))
 
 (defn placed
-  "A new caster faces the way its planter does, level with the ground."
+  "A new caster faces the way its planter does, level with the ground. The planter answers for it, and for a Foxglove."
   [^Level level ^BlockPos block-pos ^LivingEntity planter]
   (let [self (living-at level (pos-> block-pos))]
+    (when (and (instance? Player planter) (#{:spreader :planter} (some-> self .kind rules/role)))
+      (answer-for! level (pos-> block-pos) planter))
     (when (and planter (= :spreader (some-> self .kind rules/role)))
       (let [yaw (Math/toRadians (.getYRot planter))]
         (.remember self (assoc (.data self) :aim [(- (Math/sin yaw)) 0.0 (Math/cos yaw)]) true)))))

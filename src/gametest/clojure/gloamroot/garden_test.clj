@@ -1,6 +1,7 @@
 (ns gloamroot.garden-test
   "The garden in a real Minecraft server."
-  (:require [gloamroot.farm :as farm]
+  (:require [gloamroot.claims :as claims]
+            [gloamroot.farm :as farm]
             [gloamroot.infusions :refer [infusion]]
             [gloamroot.pipes :as pipes]
             [gloamroot.registry :as registry]
@@ -31,7 +32,7 @@
            (net.minecraft.world.level.block.state BlockState)
            (net.minecraft.world.level.block.state.properties BlockStateProperties)
            (net.minecraft.world.level.levelgen.placement PlacedFeature)
-           (net.minecraft.world.phys AABB)
+           (net.minecraft.world.phys AABB BlockHitResult Vec3)
            (gloamroot.shell CopperBlock Greyroot LivingBlockEntity PoolBlockEntity)))
 
 (set! *warn-on-reflection* true)
@@ -567,7 +568,8 @@
 ;; --- trees ----------------------------------------------------------------
 
 (defn the-old-tree-farm-runs
-  "A tree farm from 2014 with no redstone in it, on its own saplings. It is done when it has planted ten more than it was given."
+  "A tree farm from 2014 with no redstone in it, on its own saplings. It is done when it has planted three more than it was given.
+  Leaves drop them by chance, so some farms go hungry for a while. Of fifty, the unluckiest planted six of its own in ten minutes."
   [^GameTestHelper h]
   (let [level   (.getLevel h)
         [x _ z :as origin] (real h (at 16 1 0))
@@ -586,7 +588,7 @@
     (.succeedWhen h (fn []
                       (let [^Container chest (.getBlockEntity level (world/->pos (there tree-farm/logs)))
                             logs (reduce + (map #(.getCount (.getItem chest (int %))) (range (.getContainerSize chest))))]
-                        (.assertTrue h (boolean (<= (+ 10 (long tree-farm/thrown-in)) (long @planted)))
+                        (.assertTrue h (boolean (<= (+ 3 (long tree-farm/thrown-in)) (long @planted)))
                                      (str "it should live on its own saplings, planted " @planted))
                         (.assertTrue h (boolean (<= 60 (long logs))) (str "and bring in the wood, found " logs)))))))
 
@@ -655,6 +657,27 @@
     (.assertTrue h (= {"gloamroot:strandcaster" 1 "gloamroot:gnawthorn" 1} (lying h caster)) (str "broken, it should drop both, found " (lying h caster)))
     (.succeed h)))
 
+(defn visitors-change-nothing
+  "In adventure mode a garden is to look at."
+  [^GameTestHelper h]
+  (let [caster (at 3 1 3)
+        twig   (@registry/items "dowsing_twig")
+        level  (.getLevel h)
+        hit    (BlockHitResult. (Vec3/atCenterOf (.absolutePos h caster)) Direction/UP (.absolutePos h caster) false)
+        state  #(.data (living h caster))
+        click! (fn [^GameType mode item]
+                 (let [player (.makeMockPlayer h mode)]
+                   (.updatePlayerAbilities mode (.getAbilities player))
+                   (.setItemInHand player InteractionHand/MAIN_HAND (ItemStack. ^Item item))
+                   (twig/click! twig player level InteractionHand/MAIN_HAND hit)))]
+    (ground! h)
+    (put! h caster :strandcaster)
+    (doseq [mode [GameType/ADVENTURE GameType/SPECTATOR] item [twig (@registry/items "gnawthorn")]]
+      (let [before (state)]
+        (.assertTrue h (and (nil? (click! mode item)) (= before (state))) (str mode " should change nothing"))))
+    (.assertTrue h (boolean (and (click! GameType/SURVIVAL (@registry/items "gnawthorn")) (= :gnawthorn (:fitted (state))))) "anyone else may")
+    (.succeed h)))
+
 (defn- frame! "An item frame on the north side of a block." [^GameTestHelper h ^BlockPos pos ^Item shows]
   (let [frame (ItemFrame. (.getLevel h) (.absolutePos h (.north pos)) Direction/NORTH)]
     (.setItem frame (ItemStack. shows))
@@ -710,6 +733,52 @@
                            (.assertTrue h (= Blocks/AIR (block-at h (.above snowy))) "it should find no ground just like its own")
                            (.assertTrue h (not (world/exact! (.getLevel h) (real h flower))) "and off again")
                            (until h "then any podzol will do" #(= Blocks/OAK_SAPLING (block-at h (.above snowy))))))))
+
+(defn- plant-by-hand! "Sets a block as a player would, so that the player answers for it." [^GameTestHelper h ^BlockPos pos kind player]
+  (put! h pos kind)
+  (world/placed (.getLevel h) (.absolutePos h pos) player))
+
+(defn a-bite-minds-whose-land-it-is
+  "Nobody else's caster cuts a log on claimed land. Once the land's owner aims it, it does."
+  [^GameTestHelper h]
+  (let [caster   (at 1 1 1) pool (at 7 1 1) log (at 4 1 1)
+        owner    (.makeMockPlayer h GameType/SURVIVAL)
+        stranger (.makeMockPlayer h GameType/SURVIVAL)
+        level    (.getLevel h)
+        hit      (fn [^BlockPos pos] (BlockHitResult. (Vec3/atCenterOf (.absolutePos h pos)) Direction/UP (.absolutePos h pos) false))
+        aim!     (fn [player] (twig/touch! level player (hit caster)) (twig/touch! level player (hit pool)))]
+    (ground! h)
+    (.setBlock h log Blocks/OAK_LOG)
+    (claims/claim! (.absolutePos h log) (.getUUID owner))
+    (put! h pool :stillpool)
+    (plant-by-hand! h caster :strandcaster owner)
+    (.assertTrue h (= (.getUUID owner) (:owner (.data (living h caster)))) "whoever places a caster should answer for it")
+    (world/fit! level (real h caster) :gnawthorn)
+    (.assertTrue h (= :aimed (aim! stranger)) "it should see past the log")
+    (fill! h caster 160)
+    (.runAfterDelay h 60 (fn []
+                           (.assertTrue h (= Blocks/OAK_LOG (block-at h log)) "aimed by a stranger, it should leave the log alone")
+                           (.assertTrue h (zero? (mana h caster)) "though it did fire")
+                           (aim! owner)
+                           (fill! h caster 160)
+                           (until h "aimed by the land's owner, it should bite" #(and (= Blocks/AIR (block-at h log)) (= 136 (mana h pool))))))))
+
+(defn a-foxglove-minds-whose-land-it-is
+  "Of two patches it plants only the one that nobody else has claimed, and keeps the other sapling for later."
+  [^GameTestHelper h]
+  (let [free (at 1 0 1) claimed (at 1 0 5)
+        owner    (.makeMockPlayer h GameType/SURVIVAL)
+        stranger (.makeMockPlayer h GameType/SURVIVAL)]
+    (claims/claim! (.absolutePos h (.above claimed)) (.getUUID owner))
+    (plot! h [free claimed])
+    (plant-by-hand! h (at 3 2 3) :foxglove stranger)
+    (drop! h (at 5 1 3) Items/OAK_SAPLING 2)
+    (.runAfterDelay h 150 (fn []
+                            (.assertTrue h (= [Blocks/OAK_SAPLING Blocks/AIR] (map #(block-at h (.above ^BlockPos %)) [free claimed]))
+                                         "a stranger's should plant only on free land")
+                            (.assertTrue h (= {"minecraft:oak_sapling" 1} (lying h (at 5 1 3))) "and lose no sapling over it")
+                            (plant-by-hand! h (at 3 2 3) :foxglove owner)
+                            (until h "the owner's should plant there too" #(= Blocks/OAK_SAPLING (block-at h (.above claimed))))))))
 
 ;; --- sweeping up ----------------------------------------------------------
 
@@ -1144,8 +1213,9 @@
 (defn copper-makes-a-weak-garden [^GameTestHelper h]
   (let [bell (at 1 1 1) caster (at 2 1 3) basin (at 6 1 6)]
     (ground! h)
-    (put! h basin :copper_basin)
-    (put! h caster :copper_strandcaster)
+    ;; Waxed, or now and then it greens halfway through, and a greener caster fires bigger bursts.
+    (.setBlock h basin (copper-state :copper_basin 0 true))
+    (.setBlock h caster (copper-state :copper_strandcaster 0 true))
     (let [[x y z] (real h basin)] (world/aim-at! (.getLevel h) (real h caster) [(+ x 0.5) (+ y 0.3) (+ z 0.5)]))
     (put! h bell :emberbell)
     (drop! h (at 1 1 2) Items/OAK_PLANKS 1)
