@@ -763,6 +763,57 @@
                            (fill! h caster 160)
                            (until h "aimed by the land's owner, it should bite" #(and (= Blocks/AIR (block-at h log)) (= 136 (mana h pool))))))))
 
+(defn a-shot-is-its-first-owners
+  "A stranger's shot does not become the land's owner's when they take over the caster while it flies."
+  [^GameTestHelper h]
+  (let [caster (at 1 1 1) pool (at 7 1 1) log (at 5 1 1)
+        owner    (.makeMockPlayer h GameType/SURVIVAL)
+        stranger (.makeMockPlayer h GameType/SURVIVAL)
+        level    (.getLevel h)
+        flying   (volatile! false)]
+    (ground! h)
+    (.setBlock h log Blocks/OAK_LOG)
+    (claims/claim! (.absolutePos h log) (.getUUID owner))
+    (biter! h caster pool 160)
+    (world/answer-for! level (real h caster) stranger)
+    (.onEachTick h (fn [] (when (and (not @flying) (:shot (.data (living h caster))))
+                            (vreset! flying true)
+                            (world/answer-for! level (real h caster) owner))))
+    (.runAfterDelay h 60 (fn []
+                           (.assertTrue h (boolean (and @flying (zero? (mana h caster)))) "it should have fired")
+                           (.assertTrue h (= Blocks/OAK_LOG (block-at h log)) "and left the log alone")
+                           (.succeed h)))))
+
+(defn a-claimed-garden-is-only-its-owners
+  "Nobody else may aim, fit, turn or prune what stands on claimed land."
+  [^GameTestHelper h]
+  (let [caster (at 1 1 1) fork (at 3 1 3) broom (at 5 1 5) spots [caster fork broom]
+        level  (.getLevel h)
+        owner    (.makeMockPlayer h GameType/SURVIVAL)
+        stranger (.makeMockPlayer h GameType/SURVIVAL)
+        [twig thorn] (map @registry/items ["dowsing_twig" "gnawthorn"])
+        click! (fn [^net.minecraft.world.entity.player.Player player item ^BlockPos pos]
+                 (.setItemInHand player InteractionHand/MAIN_HAND (ItemStack. ^Item item))
+                 (twig/click! twig player level InteractionHand/MAIN_HAND
+                              (BlockHitResult. (Vec3/atCenterOf (.absolutePos h pos)) Direction/UP (.absolutePos h pos) false)))
+        try-all! (fn [player]
+                   (let [before (mapv #(.data (living h %)) spots)]
+                     (click! player thorn caster)
+                     (click! player twig caster)
+                     (click! player twig fork) ; aims the caster at the Forkthorn
+                     (click! player twig fork) ; turns the Forkthorn
+                     (click! player Items/SHEARS broom)
+                     (mapv #(not= %1 (.data (living h %2))) before spots)))]
+    (ground! h)
+    (doseq [[pos kind] [[caster :strandcaster] [fork :forkthorn] [broom :broomsedge]]]
+      (put! h pos kind)
+      (claims/claim! (.absolutePos h pos) (.getUUID owner)))
+    (.assertTrue h (= [false false false] (try-all! stranger)) "a stranger should change nothing")
+    (.assertTrue h (= [true true true] (try-all! owner)) "and the owner all of it")
+    (.assertTrue h (= [:gnawthorn true true] [(:fitted (.data (living h caster))) (:turned (.data (living h fork))) (:snipped (.data (living h broom)))])
+                 "as they meant to")
+    (.succeed h)))
+
 (defn a-foxglove-minds-whose-land-it-is
   "Of two patches it plants only the one that nobody else has claimed, and keeps the other sapling for later."
   [^GameTestHelper h]

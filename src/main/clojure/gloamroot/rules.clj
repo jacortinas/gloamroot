@@ -430,7 +430,7 @@
   (let [fires? (and (loaded? kind state) target (wants? target))
         state  (cond-> state
                  fires? (assoc :mana (- (mana state) (burst-load kind))
-                               :shot (cond-> {:dir (aim state) :born now} (:fitted state) (assoc :fitted (:fitted state)))
+                               :shot (merge {:dir (aim state) :born now} (when (:fitted state) (select-keys state [:fitted :owner])))
                                ;; The burst may land in the next tick, and the caster still has to settle.
                                :fired now))
         ;; It drinks only if it has somewhere to send it, so one that is badly aimed never drains a pool.

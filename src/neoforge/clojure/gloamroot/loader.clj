@@ -9,7 +9,7 @@
            (net.minecraft.world.item.crafting RecipeType)
            (net.minecraft.world.level GameType ItemLike Level)
            (net.minecraft.world.level.block Block)
-           (net.neoforged.bus.api IEventBus)
+           (net.neoforged.bus.api EventPriority IEventBus)
            (net.neoforged.fml ModLoadingContext)
            (net.neoforged.fml.loading FMLEnvironment)
            (net.neoforged.neoforge.capabilities Capabilities$Item IBlockCapabilityProvider RegisterCapabilitiesEvent)
@@ -61,13 +61,16 @@
               (.sendRecipes e ^"[Lnet.minecraft.world.item.crafting.RecipeType;" (into-array RecipeType [type])))))
 
 (defn on-use-block!
-  "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did."
+  "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did.
+  Other mods come first, as some of them guard land."
   [f]
-  (in-game! PlayerInteractEvent$RightClickBlock
-            (fn [^PlayerInteractEvent$RightClickBlock e]
-              (when (f (.getEntity e) (.getLevel e) (.getHand e) (.getHitVec e))
-                (.setCancellationResult e InteractionResult/SUCCESS)
-                (.setCanceled e true)))))
+  (.addListener NeoForge/EVENT_BUS EventPriority/LOW PlayerInteractEvent$RightClickBlock
+                (reify Consumer
+                  (accept [_ e]
+                    (let [^PlayerInteractEvent$RightClickBlock e e]
+                      (when (f (.getEntity e) (.getLevel e) (.getHand e) (.getHitVec e))
+                        (.setCancellationResult e InteractionResult/SUCCESS)
+                        (.setCanceled e true)))))))
 
 (defn on-commands! "Calls (f dispatcher) whenever a server gathers its commands." [f]
   (in-game! RegisterCommandsEvent (fn [^RegisterCommandsEvent e] (f (.getDispatcher e)))))

@@ -6,6 +6,7 @@
                                                    FabricCreativeModeTabOutput)
            (net.fabricmc.fabric.api.entity FakePlayer)
            (net.fabricmc.fabric.api.entity.event.v1 ServerLivingEntityEvents ServerLivingEntityEvents$AllowDamage)
+           (net.fabricmc.fabric.api.event Event)
            (net.fabricmc.fabric.api.event.lifecycle.v1 ServerLifecycleEvents ServerLifecycleEvents$ServerStarted
                                                        ServerLifecycleEvents$ServerStopped ServerTickEvents
                                                        ServerTickEvents$EndLevelTick)
@@ -14,6 +15,7 @@
            (net.fabricmc.fabric.api.recipe.v1.sync RecipeSynchronization)
            (net.fabricmc.loader.api FabricLoader)
            (net.minecraft.core BlockPos)
+           (net.minecraft.resources Identifier)
            (net.minecraft.server.level ServerLevel)
            (net.minecraft.world InteractionResult)
            (net.minecraft.world.item CreativeModeTabs)
@@ -39,10 +41,14 @@
 (defn tell-of-recipes! "Sends these recipes to every client, which the game does not do by itself." [_type serializer]
   (RecipeSynchronization/synchronizeRecipeSerializer serializer))
 
+(def ^:private ^Identifier late (Identifier/fromNamespaceAndPath "gloamroot" "late"))
+
 (defn on-use-block!
-  "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did."
+  "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did.
+  Other mods come first, as some of them guard land."
   [f]
-  (.register UseBlockCallback/EVENT
+  (.addPhaseOrdering UseBlockCallback/EVENT Event/DEFAULT_PHASE late)
+  (.register UseBlockCallback/EVENT late
              (reify UseBlockCallback
                (interact [_ player level hand hit]
                  (if (f player level hand hit) InteractionResult/SUCCESS InteractionResult/PASS)))))

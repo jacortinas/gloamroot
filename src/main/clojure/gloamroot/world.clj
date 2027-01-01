@@ -552,12 +552,15 @@
   (UUID/nameUUIDFromBytes (.getBytes "gloamroot")))
 
 (defn- allowed?
-  "Whether whoever answers for a block may change another place, as far as the game and other mods say: spawn protection,
-  the world's border, and land that somebody has claimed. They need not be online. `ask` is the loader's question."
-  [^ServerLevel level ^LivingBlockEntity self pos ask]
-  (let [player ^ServerPlayer (loader/stand-in level (:owner (.data self) nobody))
+  "Whether the player with that id may change a place, as far as the game and other mods say: spawn protection, the world's
+  border, and land that somebody has claimed. They need not be online. `ask` is the loader's question."
+  [^ServerLevel level owner pos ask]
+  (let [player ^ServerPlayer (loader/stand-in level (or owner nobody))
         at     (->pos pos)]
     (and (.mayInteract player level at) (ask level player at))))
+
+(defn may-change? "Whether a player may change a block of a garden by hand." [level pos ^Player player]
+  (allowed? level (.getUUID player) pos loader/may-break?))
 
 (defn answer-for!
   "From now on this player answers for what a caster bites or a Foxglove plants. Whoever aims or fits a caster does, and not
@@ -791,7 +794,7 @@
   ;; Not everything will stand everywhere, so it goes on to the next thing until one does.
   (when-not (some (fn [[id at]]
                     (let [item (.getEntity level (int id))]
-                      (when (and (instance? ItemEntity item) (.isAlive item) (allowed? level (living-at level pos) at loader/may-place?))
+                      (when (and (instance? ItemEntity item) (.isAlive item) (allowed? level (:owner (.data (living-at level pos))) at loader/may-place?))
                         (let [stack (.copyWithCount (.getItem ^ItemEntity item) 1)]
                           (when (.consumesAction (.place ^BlockItem (.getItem stack) (placing level pos at stack)))
                             (wisps level (take-item! level id 1) (blossom pos) (color kind) 3)
@@ -840,7 +843,8 @@
           [outcome where :as found] (travel level kind pos shot age false)]
       (cond
         (not= :biting outcome) [shot found]
-        (and (allowed? level self where loader/may-break?)
+        ;; The caster may have changed hands since it fired.
+        (and (allowed? level (:owner shot) where loader/may-break?)
              (bite! level where (rules/tint shot)))
         (let [next (rules/bitten shot)]
           (.remember self (assoc (.data self) :shot next) true)

@@ -377,6 +377,16 @@ public final class GardenTest {
 		run("a-bite-minds-whose-land-it-is", helper);
 	}
 
+	@GameTest(maxTicks = 100, padding = 32)
+	public void aShotIsItsFirstOwners(GameTestHelper helper) {
+		run("a-shot-is-its-first-owners", helper);
+	}
+
+	@GameTest(maxTicks = 20, padding = 32)
+	public void aClaimedGardenIsOnlyItsOwners(GameTestHelper helper) {
+		run("a-claimed-garden-is-only-its-owners", helper);
+	}
+
 	@GameTest(maxTicks = 400, padding = 32)
 	public void aFoxgloveMindsWhoseLandItIs(GameTestHelper helper) {
 		run("a-foxglove-minds-whose-land-it-is", helper);

@@ -19,8 +19,10 @@
 
 (defn- fitting? [v] (contains? rules/fittings v))
 (defn- shot? [v] (and (map? v) (direction? (:dir v)) (nat-int? (:born v)) (amount? (:bitten v 0))
-                      ;; Only what bites can have bitten.
-                      (if (contains? v :fitted) (fitting? (:fitted v)) (not (contains? v :bitten)))))
+                      ;; Only what bites can have bitten, and somebody answers for it.
+                      (if (contains? v :fitted)
+                        (and (fitting? (:fitted v)) (or (not (contains? v :owner)) (uuid? (:owner v))))
+                        (not-any? #(contains? v %) [:bitten :owner]))))
 
 (defn- swept? "An item, where it lay as seen from the block, and the way to where it went." [v]
   (and (vector? v) (= 3 (count v)) (item? (v 0)) (three? #(and (number? %) (< -32.0 (double %) 32.0)) (v 1)) (three? #{-1 0 1} (v 2))))
@@ -72,7 +74,7 @@
     (when (sound? data)
       (cond-> (select-keys data (keys checks))
         ;; Reading copes with deeper nesting than writing does, so keep only what is known within a burst as well.
-        (:shot data)  (update :shot select-keys [:dir :born :fitted :bitten])
+        (:shot data)  (update :shot select-keys [:dir :born :fitted :bitten :owner])
         (:hit data)   (update :hit select-keys [:dir :born :lit])
         (:swept data) (update :swept select-keys [:born :things])
         (:shots data) (update :shots (partial mapv #(select-keys % [:dir :born])))

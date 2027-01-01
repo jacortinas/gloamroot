@@ -33,7 +33,8 @@
   (when (instance? ServerPlayer player) (.sendOverlayMessage ^ServerPlayer player (Component/translatable key))))
 
 (defn touch!
-  "Server side. Returns :chosen, :released, :aimed, :missed, :turned, :read, :minded or nil if there was nothing to do."
+  "Server side. Returns :chosen, :released, :aimed, :missed, :turned, :read, :minded, or nil if there was nothing to do or it is
+  somebody else's."
   [^ServerLevel level ^Player player ^BlockHitResult hit]
   (let [id             (.getUUID player)
         here           (.dimension level)
@@ -43,11 +44,14 @@
     (cond
       (and caster (= caster pos)) (do (swap! chosen dissoc id) :released)
       caster                      (do (swap! chosen dissoc id)
-                                      (world/answer-for! level caster player)
-                                      (if (world/aim-at! level caster (point level pos hit)) :aimed :missed))
+                                      (when (world/may-change? level caster player)
+                                        (world/answer-for! level caster player)
+                                        (if (world/aim-at! level caster (point level pos hit)) :aimed :missed)))
       (caster? level pos)         (do (swap! chosen assoc id [here pos])
                                       (world/greet level pos [(.getX player) (+ (.getY player) 1.0) (.getZ player)])
                                       :chosen)
+      (not (#{:splitter :gatherer :planter} (world/role-at level pos))) nil
+      (not (world/may-change? level pos player)) nil
       (= :splitter (world/role-at level pos)) (do (world/swing! level pos) :turned)
       (.isSecondaryUseActive player)
       (case (world/role-at level pos)
@@ -61,7 +65,7 @@
   (let [stack    (.getItemInHand player hand)
         snipped? (cond (.is stack Items/SHEARS) true, (.is stack Items/BONE_MEAL) false)]
     (when (and (some? snipped?) (= :gatherer (world/role-at level pos)))
-      (when (and (instance? ServerLevel level) (world/prune! level pos snipped?))
+      (when (and (instance? ServerLevel level) (world/may-change? level pos player) (world/prune! level pos snipped?))
         (if snipped? (.hurtAndBreak stack 1 player hand) (.consume stack 1 player)))
       true)))
 
@@ -82,7 +86,7 @@
                                            ;; With the twig in the other hand, the click is for that.
                                            (and (.isEmpty (.getMainHandItem player)) (not (.isHolding player ^Item twig))))]
       (when change
-        (when (instance? ServerLevel level)
+        (when (and (instance? ServerLevel level) (world/may-change? level pos player))
           (when worn (.consume stack 1 player))
           (world/answer-for! level pos player)
           (hand-back! player (world/fit! level pos worn)))
