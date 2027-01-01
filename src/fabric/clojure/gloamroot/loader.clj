@@ -8,6 +8,8 @@
                                                        ServerLifecycleEvents$ServerStopped ServerTickEvents
                                                        ServerTickEvents$EndLevelTick)
            (net.fabricmc.fabric.api.event.player UseBlockCallback)
+           (net.fabricmc.fabric.api.event.registry FabricRegistry)
+           (net.fabricmc.fabric.api.recipe.v1.sync RecipeSynchronization)
            (net.fabricmc.loader.api FabricLoader)
            (net.minecraft.world InteractionResult)
            (net.minecraft.world.item CreativeModeTabs)
@@ -26,6 +28,12 @@
 (defn open-to-pipes!
   "Lets other mods' pipes reach the slots of these blocks. Fabric sees to that for anything a hopper can reach."
   [_blocks])
+
+(defn also-known-as! "Lets worlds that still have something under its old name find it." [registry old new]
+  (.addAlias ^FabricRegistry registry old new))
+
+(defn tell-of-recipes! "Sends these recipes to every client, which the game does not do by itself." [_type serializer]
+  (RecipeSynchronization/synchronizeRecipeSerializer serializer))
 
 (defn on-use-block!
   "Calls (f player level hand hit), on both sides, before the block is asked. If it returns true, that was all the click did."

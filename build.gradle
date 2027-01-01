@@ -8,6 +8,16 @@ repositories {
 		url = 'https://repo.clojars.org'
 		content { includeGroup 'nrepl' }
 	}
+	maven {
+		name = 'BlameJared'
+		url = 'https://maven.blamejared.com'
+		content { includeGroupAndSubgroups 'mezz.jei'; includeGroupAndSubgroups 'net.mezzdev' }
+	}
+	maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content { includeGroup 'maven.modrinth' }
+	}
 }
 
 loom {
@@ -63,6 +73,13 @@ dependencies {
 	implementation include("org.clojure:spec.alpha:${project.spec_alpha_version}")
 	implementation include("org.clojure:core.specs.alpha:${project.core_specs_alpha_version}")
 
+	// In the development game, but never shipped nor needed.
+	compileOnly "maven.modrinth:jade:${project.jade_version}+fabric"
+	clientCompileOnly "maven.modrinth:jade:${project.jade_version}+fabric"
+	clientCompileOnly "mezz.jei:jei-${project.minecraft_version}-common-api:${project.jei_version}"
+	clientRuntimeOnly "maven.modrinth:jade:${project.jade_version}+fabric"
+	clientRuntimeOnly "mezz.jei:jei-${project.minecraft_version}-fabric:${project.jei_version}"
+
 	// Development only: the live REPL. Never shipped.
 	runtimeOnly "nrepl:nrepl:${project.nrepl_version}"
 	runtimeOnly files('src/dev/clojure')
@@ -89,7 +106,7 @@ tasks.register('checkClojure', JavaExec) {
 	classpath = sourceSets.client.runtimeClasspath
 	mainClass = 'clojure.main'
 	// Some of Minecraft's classes will not load until its registries are up, as they are in the real game.
-	args '-e', "(net.minecraft.SharedConstants/tryDetectVersion) (net.minecraft.server.Bootstrap/bootStrap) (run! require '[gloamroot.registry gloamroot.wild gloamroot.world gloamroot.twig gloamroot.allbough gloamroot.core gloamroot.dev gloamroot.client.wisp gloamroot.client.render gloamroot.client.sky])"
+	args '-e', "(net.minecraft.SharedConstants/tryDetectVersion) (net.minecraft.server.Bootstrap/bootStrap) (run! require '[gloamroot.registry gloamroot.wild gloamroot.world gloamroot.twig gloamroot.allbough gloamroot.core gloamroot.dev gloamroot.jade gloamroot.client.wisp gloamroot.client.render gloamroot.client.sky gloamroot.client.recipes gloamroot.client.jei gloamroot.client.jade])"
 }
 
 processResources {

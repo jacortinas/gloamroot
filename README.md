@@ -8,21 +8,24 @@ Botania's core loop is the base: burn something, shoot the mana, spend it. The c
 
 | Block | What it does |
 |---|---|
-| **Emberbell** | Burns dropped furnace fuel within 3 blocks, one piece at a time, for 3 mana every 2 ticks. Coal is worth 1,200. Feeds a Sporecaster within 6 blocks. What it cannot pass on is lost once it is full. |
-| **Supperbell** | Eats dropped food within 1 block. A meal is worth its hunger points squared x 70 mana: bread 1,750, steak 4,480. Feeds a Sporecaster within 6 blocks. |
-| **Sporecaster** | Holds 1,000 mana and fires it in bursts of 160 where it is aimed. It fires only if the burst would land on a pool, or another Sporecaster, with room. |
-| **Stillpool** | Holds 10,000 mana. The surface shows how full it is. |
-| **Copper Sporecaster**, **Copper Basin** | Weak versions made of copper. See below. |
-| **Rainbell** | Draws from a pool within 10 blocks and rains on crops within 4: 40 mana per growth stage, up to 20 stages a minute. |
+| **Emberbell** | Burns dropped furnace fuel within 3 blocks, one piece at a time, for 3 mana every 2 ticks. Coal is worth 1,200. Feeds a Strandcaster within 6 blocks. What it cannot pass on is lost once it is full. |
+| **Supperbell** | Eats dropped food within 1 block. A meal is worth its hunger points squared x 70 mana: bread 1,750, steak 4,480. Feeds a Strandcaster within 6 blocks. |
+| **Strandcaster** | Holds 1,000 mana and fires it in bursts of 160 where it is aimed. It fires only if the burst would land on something with room: a pool, a flower that uses mana, a Forkthorn or another Strandcaster. It drinks from a pool it touches. |
+| **Forkthorn** | Takes a burst in and fires it on four ways, 40 mana at a time. See below. |
+| **Stillpool** | Holds 1,000,000 mana. The surface shows how full it is, and a comparator reads it. |
+| **Copper Strandcaster**, **Copper Basin** | Weak versions made of copper. See below. |
+| **Rainbell** | Draws from a pool within 10 blocks and hurries along whatever grows within 5: crops, saplings, wild flowers, cane. It picks five spots at random every 6 ticks, for 5 mana each time it finds a plant. Things still need their light. Redstone stops it. |
+| **Hollow Crate** | Has no bottom: what goes in falls out below, straight down. See below. |
 | **Hearthbell** | Draws from a pool within 10 blocks and runs furnaces, smokers and blast furnaces within 5, with no fuel and half as fast again. About 200 mana per item in a furnace. |
-| **Broomsedge** | Sweeps up what lies within 5 blocks, into the containers it touches. Needs no mana. See below. |
+| **Foxglove** | Picks up dropped saplings, seeds and other blocks and plants them. Needs no mana. See below. |
+| **Broomsedge** | Sweeps up what lies within 6 blocks, into the containers it touches. Needs no mana. See below. |
 
 **Starting out:** the first recipes need wild plants, so a garden begins with a walk.
 
 | Plant | Where it grows | What it is for |
 |---|---|---|
-| **Duskwort** | Forests and plains | Both Sporecasters, Dowsing Twig, Broomsedge |
-| **Cinderwort** | Savannas, meadows, windswept hills | Emberbell |
+| **Duskwort** | Forests and plains | Both Strandcasters, Dowsing Twig, Broomsedge, Forkthorn |
+| **Cinderwort** | Savannas, meadows, windswept hills | Emberbell, Foxglove |
 | **Rillstar** | Beside water, nearly anywhere | Rainbell |
 | **Mawroot** | Dark forests, pale gardens, jungles | Supperbell |
 | **Ashlily** | Deserts and badlands | Hearthbell |
@@ -36,12 +39,12 @@ grows back in a few days if you leave it.
 
 | | Bright | Fully green | Gold or stone |
 |---|---|---|---|
-| Sporecaster holds | 250 | 500 | 1,000 |
+| Strandcaster holds | 250 | 500 | 1,000 |
 | Burst | 40 | 80 | 160 |
 | Full strength for | 6 blocks | 6 blocks | 12 blocks |
-| Pool holds | 2,000 | 2,600 | 10,000 |
+| Pool holds | 2,000 | 10,000 | 1,000,000 |
 
-Honeycomb stops the greening. An axe takes off the wax, then the green. No copper basin can hold enough for Dewsteel.
+Honeycomb stops the greening. An axe takes off the wax, then the green. Only a basin that is green all over holds enough for Dewsteel.
 
 **Feeding a Supperbell:** it likes variety. The same dish again is worth a half, then a third, and so on. Different
 dishes in a row are worth up to 1.8 times as much, and its burp rises in pitch as it gets happier. It eats a whole
@@ -67,21 +70,66 @@ has the mana. A red mote over an item means the pool cannot afford it yet.
 
 The **Changestone** goes directly under the pool. It is crafted from both new materials.
 
-**Hoppers and pipes** put things in; the pool throws what it makes out into the world, and a Broomsedge picks it up.
+**Hoppers and pipes** put things in; the pool throws what it makes out into the world, and a Broomsedge or a hopper below picks it up.
 
 - **In:** a hopper or pipe can feed a pool, copper or stone, from any side. The pool takes only what it can change, and could ever
-  pay for: a Copper Basin refuses iron. You can see what waits floating in it.
-- **Out:** never by hopper or pipe. What it makes leaps up and falls back into the pool, just as when you throw things in by hand.
+  pay for: a Copper Basin refuses iron until it is green all over. You can see what waits floating in it.
+- **Out:** what it makes leaps up and falls back into the pool, just as when you throw things in by hand. A hopper under the pool takes
+  it from there, but leaves what the pool has yet to change. No pipe can.
 - **With no mana** it waits, with a red mote.
 - **With nobody to pick things up**, a pool on a hopper stops when one full stack lies in it, and that stack does not rot.
 - **Break it** and it drops what it holds. If it can no longer change what is waiting, it spits it out.
 
-**Broomsedge** sweeps up what lies within 5 blocks, up to 8 things every half second, into any chest, barrel or other container it
-touches. It needs no mana.
+**Stars:** look down into a pool that holds enough for Dewsteel and there are a few faint ones in the mana. They are gold if a Changestone
+lies underneath. A Copper Basin has them once it is green all over.
 
-- Things go to a container that already holds some, or else to any with room. What fits nowhere is left lying.
-- It waits a second after a thing falls, and leaves alone whatever lies in a pool that will change it.
-- It does not know what your other plants eat. Keep it more than 5 blocks from where you drop an Emberbell's coal.
+**Broomsedge** sweeps up what lies within 6 blocks, all of it at once, into any chest, barrel or other container it touches.
+It needs no mana.
+
+- **Timing:** it takes a thing three seconds after it fell, or a quarter of a second after a pool made it. Podzol under the flower
+  adds a quarter of a second, and mycelium half of one.
+- **Nothing is its own until then.** Hoppers and players may be quicker. An Emberbell always is, by one tick, so the two can share a
+  spot: fuel is burned if the bell is free, and swept up if not.
+- **Reach:** 6 blocks, or 10 while it has mana, at 1 mana each time it sweeps. Fire mana into it with a Strandcaster.
+  Shears cut it back to 1 block, or 2 with mana. Bone meal lets it grow out again.
+- **Sorting:** a container with an item frame on it takes only what the frame shows, and comes before the others. The rest is
+  filled one after another. Sneak and right-click it with the Dowsing Twig to turn that round, so that frames show what to keep
+  out, and once more to ignore them.
+- **Redstone** stops it.
+- It leaves alone whatever lies in a pool that will change it.
+
+**Foxglove** picks up what can be planted or placed within 2 blocks, and puts it down within 6, one every half second. It works
+without mana, but with some it reaches 8 blocks, for 1 mana each. It draws from a pool within 10.
+
+- **Where:** only on the kind of block that lies *under its own soil*. To have it plant on dirt, dig one deeper and put dirt there too.
+- **What:** an item frame on that lower block shows the one thing it may take.
+- Sneak and right-click it with the Dowsing Twig, and it plants only on blocks exactly like the one under its soil, such as farmland
+  that is just as wet.
+- **Redstone** stops it.
+
+**Gnawthorn:** right-click a Strandcaster with it, and the caster wears it in place of its point. Its bursts turn amber and bite through
+blocks, for 24 mana each, and fly on with what is left. What they cut drops where it stood. They take whatever a diamond tool could,
+but nothing that holds mana. Right-click with an empty hand to take it off again.
+
+**A tree farm with no redstone:** a row of dirt for saplings, with Foxgloves and Rainbells in a row on either side of it. At each end stands
+a tower of seven Strandcasters. They pass the same mana across, up and back again, and the last sends it down to the first. Those
+that shoot across wear a Gnawthorn. Glowstone on top keeps the trees from growing past seven blocks and gives them light. A
+caster beside a Stillpool tops it up, and a Broomsedge fetches the wood. It lives on its own saplings. The game tests build this farm, in
+[`tree_farm.clj`](src/gametest/clojure/gloamroot/tree_farm.clj).
+
+**Hollow Crate:** a hopper or pipe puts things in, and they fall out below at once, all together and without a push, as long as nothing
+is in the way. You cannot put things in by hand. Redstone does not set it off. It marks what falls while the signal is on: every
+plant leaves that alone for ten seconds longer, the Emberbell too. To time the drops, lock the hopper above.
+
+**A farm that feeds itself fuel:** chest, hopper, crate, and a wooden pressure plate under the crate. Run redstone from the plate to
+the hopper. Plant six Emberbells round the plate, no more than 3 blocks away, with a Strandcaster within 6 blocks of them all, aimed at a
+Stillpool. One piece of charcoal lies on the plate and keeps the hopper locked until a bell is free to eat it. Six bells on
+charcoal make about 170 mana a second.
+
+**Coming from Botania?** What a block here shares with one of Botania's works by the same numbers: distances, amounts, timing and
+redstone. The Emberbell is an Endoflame, the Supperbell a Gourmaryllis, the gold Strandcaster a Mana Spreader, the Stillpool a Mana
+Pool, a fully green Copper Basin a Diluted one, the Hollow Crate an Open Crate, the Rainbell an Agricarnation, the Hearthbell an Exoflame, the
+Broomsedge a Hopperhock, the Foxglove a Rannuncarpus and the Gnawthorn a Bore Lens.
 
 **Recipes** are data, one file each in `data/gloamroot/recipe/infusion`. A data pack can add its own, or replace one of ours with a
 file of the same name:
@@ -97,15 +145,33 @@ file of the same name:
 ```
 
 `ingredient` and `under` take a name, a list or a tag. Without `under`, any pool will do; a recipe for the block beneath goes first.
-Recipe viewers such as JEI do not show these yet.
 
-**Aiming:** a Sporecaster faces the way you do when you plant it. To aim it, right-click it with the
+**JEI and Jade** are not needed, but the mod talks to both. JEI shows what a pool can change, and a few words on each block and plant.
+Jade names the block you look at and says how much mana it holds.
+
+**Aiming:** a Strandcaster faces the way you do when you plant it. To aim it, right-click it with the
 **Dowsing Twig**, then right-click the target. A line of lights shows the path: cyan if it lands, red if not.
 
-**Reach:** look at a flower with the Dowsing Twig in either hand and a box of coloured glass shows what it works on, with a tile on
+**Moving mana:** a Strandcaster beside a pool drinks from it, as long as it is aimed at something else that takes mana. So
+mana can go from flower to caster to pool to caster to flower, as far as you like. A Rainbell, Hearthbell or Broomsedge
+takes a burst as a pool does, and then needs no pool of its own, but only if there is no pool, caster or Forkthorn further along
+the line: bursts fly past flowers to reach those. A caster waits until a flower or a Forkthorn has room for a whole burst. A pool or
+another caster need only be less than full, and what does not fit is lost. That way a ring of casters never stands still.
+
+**Reading a Strandcaster:** it is a small sphere of the Allbough's sky, held in six strands of wood that run to a metal point, and it
+can hang anywhere. Each light going round in its sky is a quarter of a burst, so four mean it is ready to fire, and the sky grows
+brighter the more it holds. A burst that comes in swings round through that sky and leaves by the point. That is only for show: it never
+makes a caster fire sooner or later.
+
+**Forkthorn:** hit one with a burst from any angle and it fires on in a flat cross, wherever there is something with room.
+Right-click it with the Dowsing Twig to turn it from a plus to an X. It never fires back at what fed it. It holds 640.
+
+**How full:** look at a block with the Dowsing Twig in either hand and a small bar shows its mana. A caster's has a notch for each burst.
+
+**Reach:** look at a flower with the Dowsing Twig and a box of coloured glass shows what it works on, with a tile on
 the ground for every block. How far each one draws mana from a pool is not shown.
 
-**Bursts** fly at 4 blocks a second. A gold Sporecaster's keep full strength for 12 blocks and are gone by 20. Solid blocks stop them;
+**Bursts** are rays of light that fly at 4 blocks a second. A gold Strandcaster's keep full strength for 12 blocks and are gone by 20. Solid blocks stop them;
 leaves and plants do not. A caster has one burst in the air at a time, so a nearer pool fills faster. Breaking a
 caster loses its burst.
 
@@ -131,7 +197,7 @@ twenty minutes, without a seam.
 
 Old stone, black iron and flowers that remember something, made to sit beside vanilla: sixteen pixels a side, muted
 colours, and magic as the only bright thing. No block model has more than 16 faces, and `paint` fails if one does.
-The Sporecaster's turning pod and the pool's surface are drawn by `render.clj` and are not in that count. A plant
+The Strandcaster, the Forkthorn's thorns and the pool's surface move, so `strandcaster.clj` and `render.clj` draw them, and they are not in that count. A plant
 looks at whoever plants it, though only the Supperbell has a face to show for it.
 
 The textures and `models/block` are written by `paint`, so change them there. `models/item` is edited by hand.
@@ -146,7 +212,7 @@ Run them through mise (`mise exec -- ./gradlew ...`) to get Java 25.
 | `testRules` | The mana rules and the shape of the Allbough, without Minecraft: a few seconds |
 | `checkClojure` | Loads every namespace against the real game: typos, reflection |
 | `runGameTest` | The garden in a real server, with hoppers, and pipes as other mods would use them |
-| `runClientGameTest` | Plants and aims by hand in the real client, takes photos, reopens the world. Then visits the Allbough and times it, and looks for wild plants in an ordinary world: `GLOAMROOT_SPOTS=20` searches 20 places, not 3 |
+| `runClientGameTest` | Plants and aims by hand in the real client, takes photos, reopens the world. Then visits the Allbough and times it, and looks for wild plants in an ordinary world: `GLOAMROOT_SPOTS=20` searches 20 places, not 3. `GLOAMROOT_ONLY=casters` takes just the casters' photos |
 | `runPackagedGarden` | The same, from the packaged jar |
 | `paint` | Redraws every texture, icon and block model from `art/paint.clj` |
 | `build` | Both jars, in `build/libs`: `gloamroot-fabric` and `gloamroot-neoforge` |
@@ -172,11 +238,12 @@ With the Mac's screen locked it hangs at its loading window, unless `neoforge/ru
 - `rules.clj`: pure rules, `[kind state senses] -> [state effects]`. A flower's `:area` is both what it works on and what the twig shows
 - `infusions.clj`: finds what a pool turns something into. The recipes themselves are data
 - `world.clj`: senses the level, flies the bursts and carries out effects
-- `twig.clj`: the Dowsing Twig
+- `twig.clj`: the Dowsing Twig, and what else hands do to the blocks
 - `wild.clj`: how wild plants spread and grow back. Where they grow is data, in `data/gloamroot/worldgen`, and each loader
   has a `biome_modifier` for every plant
 - `canopy.clj`, `allbough.clj`: the shape of the Allbough, and the place itself
 - `client/wisp.clj`, `client/render.clj`: how things move and glow
+- `client/jei.clj`, `jade.clj`, `client/jade.clj`: pages for JEI and lines for Jade. Loaded only if those mods are there
 - `client/sky.clj`, `client/skybox.clj`, `shaders/core/allbough_sky.*`: the Allbough's sky
 - `src/dev`: the REPL, never shipped
 - `art/paint.clj`, `art/sky.clj`, `art/kit.clj`: the look of everything, and the tools it is drawn with

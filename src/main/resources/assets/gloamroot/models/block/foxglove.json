@@ -1,0 +1,17 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/foxglove_stalk", "foxglove_stalk": "gloamroot:block/foxglove_stalk", "foxglove_bell": "gloamroot:block/foxglove_bell", "foxglove_throat": "gloamroot:block/foxglove_throat", "foxglove_lip": "gloamroot:block/foxglove_lip"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#foxglove_stalk", "uv": [16, 0, 0, 16]}, "south": {"texture": "#foxglove_stalk", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#foxglove_stalk", "uv": [16, 0, 0, 16]}, "south": {"texture": "#foxglove_stalk", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [5.987, 9.4, 9.205], "to": [10.987, 15.4, 9.205], "rotation": {"origin": [8.487, 9.4, 9.205], "x": 142, "y": 22.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_bell", "uv": [5, 0, 0, 6]}, "south": {"texture": "#foxglove_throat", "uv": [0, 0, 5, 6]}}, "shade_direction_override": "up"},
+		{"from": [6.705, 9.4, 7.513], "to": [11.705, 15.4, 7.513], "rotation": {"origin": [9.205, 9.4, 7.513], "x": 142, "y": 112.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_bell", "uv": [5, 0, 0, 6]}, "south": {"texture": "#foxglove_throat", "uv": [0, 0, 5, 6]}}, "shade_direction_override": "up"},
+		{"from": [5.013, 9.4, 6.795], "to": [10.013, 15.4, 6.795], "rotation": {"origin": [7.513, 9.4, 6.795], "x": 142, "y": 202.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_bell", "uv": [5, 0, 0, 6]}, "south": {"texture": "#foxglove_throat", "uv": [0, 0, 5, 6]}}, "shade_direction_override": "up"},
+		{"from": [4.295, 9.4, 8.487], "to": [9.295, 15.4, 8.487], "rotation": {"origin": [6.795, 9.4, 8.487], "x": 142, "y": 292.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_bell", "uv": [5, 0, 0, 6]}, "south": {"texture": "#foxglove_throat", "uv": [0, 0, 5, 6]}}, "shade_direction_override": "up"},
+		{"from": [5.987, 9.4, 9.155], "to": [10.987, 15.4, 9.255], "rotation": {"origin": [8.487, 9.4, 9.205], "x": 142, "y": 22.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_lip", "uv": [5, 0, 0, 6]}}, "light_emission": 11, "shade_direction_override": "up"},
+		{"from": [6.705, 9.4, 7.463], "to": [11.705, 15.4, 7.563], "rotation": {"origin": [9.205, 9.4, 7.513], "x": 142, "y": 112.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_lip", "uv": [5, 0, 0, 6]}}, "light_emission": 11, "shade_direction_override": "up"},
+		{"from": [5.013, 9.4, 6.745], "to": [10.013, 15.4, 6.845], "rotation": {"origin": [7.513, 9.4, 6.795], "x": 142, "y": 202.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_lip", "uv": [5, 0, 0, 6]}}, "light_emission": 11, "shade_direction_override": "up"},
+		{"from": [4.295, 9.4, 8.437], "to": [9.295, 15.4, 8.537], "rotation": {"origin": [6.795, 9.4, 8.487], "x": 142, "y": 292.0, "z": 0}, "faces": {"north": {"texture": "#foxglove_lip", "uv": [5, 0, 0, 6]}}, "light_emission": 11, "shade_direction_override": "up"}
+	]
+}

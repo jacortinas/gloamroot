@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"L": "#minecraft:logs",
+		"M": "minecraft:copper_ingot",
+		"D": "gloamroot:duskwort"
+	},
+	"pattern": [
+		"LLL",
+		"MD ",
+		"LLL"
+	],
+	"result": {
+		"id": "gloamroot:copper_strandcaster"
+	}
+}

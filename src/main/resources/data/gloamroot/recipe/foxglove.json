@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"gloamroot:cinderwort",
+		"minecraft:dropper",
+		"gloamroot:dewsteel_ingot"
+	],
+	"result": {
+		"id": "gloamroot:foxglove"
+	}
+}

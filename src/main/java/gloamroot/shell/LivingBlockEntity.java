@@ -27,10 +27,13 @@ public class LivingBlockEntity extends BlockEntity {
 	public static BlockEntityType<LivingBlockEntity> type;
 
 	private static final IFn TICK = Clj.fn("gloamroot.world", "tick");
+	private static final IFn LEAVE = Clj.fn("gloamroot.world", "leave-behind");
 	private static final IFn WRITE = Clj.fn("gloamroot.data", "write");
 	private static final IFn READ = Clj.fn("gloamroot.data", "read");
 
 	private Object data = PersistentArrayMap.EMPTY;
+	/** Whether players nearby still see it as it was. */
+	private boolean stale;
 
 	public LivingBlockEntity(BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -46,16 +49,19 @@ public class LivingBlockEntity extends BlockEntity {
 
 	/** @param sync whether players nearby need to see the change */
 	public void remember(Object next, boolean sync) {
-		if (Objects.equals(data, next)) return;
+		if (!Objects.equals(data, next)) {
+			data = next;
+			stale = true;
+			setChanged();
+		}
 
-		data = next;
-		setChanged();
-
-		if (sync) show();
+		if (sync && stale) show();
 	}
 
 	/** Sends it to the players nearby. */
 	protected void show() {
+		stale = false;
+
 		if (level != null && !level.isClientSide()) {
 			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
 		}
@@ -63,6 +69,12 @@ public class LivingBlockEntity extends BlockEntity {
 
 	public static void tick(Level level, BlockPos pos, BlockState state, LivingBlockEntity self) {
 		TICK.invoke(level, pos, self);
+	}
+
+	@Override
+	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+		super.preRemoveSideEffects(pos, state);
+		if (level != null) LEAVE.invoke(level, pos, this);
 	}
 
 	@Override

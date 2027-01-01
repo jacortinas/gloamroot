@@ -1,0 +1,9 @@
+{
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"textures": {"particle": "gloamroot:block/forkthorn_stem", "forkthorn_stem": "gloamroot:block/forkthorn_stem"},
+	"elements": [
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 45, "z": 0}, "faces": {"north": {"texture": "#forkthorn_stem", "uv": [16, 0, 0, 16]}, "south": {"texture": "#forkthorn_stem", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"},
+		{"from": [0.0, 0, 8], "to": [16.0, 16, 8], "rotation": {"origin": [8, 0, 8], "x": 0, "y": 135, "z": 0}, "faces": {"north": {"texture": "#forkthorn_stem", "uv": [16, 0, 0, 16]}, "south": {"texture": "#forkthorn_stem", "uv": [0, 0, 16, 16]}}, "shade_direction_override": "up"}
+	]
+}

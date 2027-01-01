@@ -16,6 +16,16 @@ repositories {
 		url = 'https://repo.clojars.org'
 		content { includeGroup 'nrepl' }
 	}
+	maven {
+		name = 'BlameJared'
+		url = 'https://maven.blamejared.com'
+		content { includeGroupAndSubgroups 'mezz.jei'; includeGroupAndSubgroups 'net.mezzdev' }
+	}
+	maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content { includeGroup 'maven.modrinth' }
+	}
 }
 
 sourceSets {
@@ -87,6 +97,12 @@ dependencies {
 	jarJar(implementation("org.clojure:clojure:${project.clojure_version}"))
 	jarJar(implementation("org.clojure:spec.alpha:${project.spec_alpha_version}"))
 	jarJar(implementation("org.clojure:core.specs.alpha:${project.core_specs_alpha_version}"))
+
+	// In the development game, but never shipped nor needed.
+	compileOnly "maven.modrinth:jade:${project.jade_version}+neoforge"
+	compileOnly "mezz.jei:jei-${project.minecraft_version}-common-api:${project.jei_version}"
+	runtimeOnly "maven.modrinth:jade:${project.jade_version}+neoforge"
+	runtimeOnly "mezz.jei:jei-${project.minecraft_version}-neoforge:${project.jei_version}"
 
 	// Development only: the live REPL. Never shipped.
 	runtimeOnly "nrepl:nrepl:${project.nrepl_version}"

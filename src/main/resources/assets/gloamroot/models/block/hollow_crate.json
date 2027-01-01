@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/block",
+	"textures": {"particle": "gloamroot:block/hollow_crate_top", "hollow_crate_top": "gloamroot:block/hollow_crate_top", "hollow_crate_bottom": "gloamroot:block/hollow_crate_bottom", "hollow_crate_side": "gloamroot:block/hollow_crate_side", "hollow_crate_inside": "gloamroot:block/hollow_crate_inside"},
+	"elements": [
+		{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"up": {"texture": "#hollow_crate_top", "uv": [0, 0, 16, 16]}, "down": {"texture": "#hollow_crate_bottom", "uv": [0, 0, 16, 16]}, "south": {"texture": "#hollow_crate_side", "uv": [0, 0, 16, 16]}, "north": {"texture": "#hollow_crate_side", "uv": [0, 0, 16, 16]}, "east": {"texture": "#hollow_crate_side", "uv": [0, 0, 16, 16]}, "west": {"texture": "#hollow_crate_side", "uv": [0, 0, 16, 16]}}},
+		{"from": [2, 14, 2], "to": [14, 16, 14], "faces": {"down": {"texture": "#hollow_crate_inside", "uv": [0, 0, 12, 12]}}},
+		{"from": [0, 0, 2], "to": [2, 14, 14], "faces": {"east": {"texture": "#hollow_crate_inside", "uv": [0, 0, 12, 14]}}},
+		{"from": [14, 0, 2], "to": [16, 14, 14], "faces": {"west": {"texture": "#hollow_crate_inside", "uv": [0, 0, 12, 14]}}},
+		{"from": [2, 0, 0], "to": [14, 14, 2], "faces": {"south": {"texture": "#hollow_crate_inside", "uv": [0, 0, 12, 14]}}},
+		{"from": [2, 0, 14], "to": [14, 14, 16], "faces": {"north": {"texture": "#hollow_crate_inside", "uv": [0, 0, 12, 14]}}}
+	]
+}

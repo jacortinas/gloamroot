@@ -12,7 +12,7 @@
 
 (set! *warn-on-reflection* true)
 
-(def ^:private max-ticks "As long as the slowest needs. The rest are done sooner." 500)
+(def ^:private max-ticks "As long as the slowest needs, which grows trees. The rest are done sooner." 12000)
 
 (defn- id ^Identifier [path] (Identifier/fromNamespaceAndPath "gloamroot_test" (str path)))
 

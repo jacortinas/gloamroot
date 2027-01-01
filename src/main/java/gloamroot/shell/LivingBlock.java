@@ -31,6 +31,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** Every Gloamroot block. What it does is decided in Clojure by {@link #kindOf}. */
 public class LivingBlock extends BaseEntityBlock {
 	private static final IFn PLACED = Clj.fn("gloamroot.world", "placed");
+	private static final IFn SIGNAL = Clj.fn("gloamroot.world", "signal");
 
 	/** Which way it looks. Only blocks with a front, such as the Supperbell, draw it. */
 	public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
@@ -97,6 +98,17 @@ public class LivingBlock extends BaseEntityBlock {
 	public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
 		super.setPlacedBy(level, pos, state, placer, stack);
 		PLACED.invoke(level, pos, placer);
+	}
+
+	/** Pools tell a comparator how full they are. */
+	@Override
+	protected boolean hasAnalogOutputSignal(BlockState state) {
+		return holdsItems;
+	}
+
+	@Override
+	protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+		return level.getBlockEntity(pos) instanceof LivingBlockEntity self ? ((Number) SIGNAL.invoke(self)).intValue() : 0;
 	}
 
 	@Override

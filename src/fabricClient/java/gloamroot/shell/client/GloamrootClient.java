@@ -25,5 +25,6 @@ public final class GloamrootClient implements ClientModInitializer {
 				LivingBlockEntity.type, LivingRenderer::new);
 
 		Clj.call("gloamroot.client.sky", "register!");
+		Clj.call("gloamroot.client.recipes", "register!");
 	}
 }

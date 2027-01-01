@@ -1,7 +1,8 @@
 {
 	"values": [
-		"gloamroot:sporecaster",
-		"gloamroot:copper_sporecaster",
+		"gloamroot:strandcaster",
+		"gloamroot:copper_strandcaster",
+		"gloamroot:hollow_crate",
 		"gloamroot:greyroot"
 	]
 }

@@ -1,0 +1,16 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"D": "gloamroot:dewsteel_ingot",
+		"P": "minecraft:piston",
+		"R": "minecraft:redstone"
+	},
+	"pattern": [
+		" D ",
+		"DPD",
+		" R "
+	],
+	"result": {
+		"id": "gloamroot:gnawthorn"
+	}
+}

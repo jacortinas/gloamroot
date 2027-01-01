@@ -1,5 +1,7 @@
 package gloamroot.shell.client;
 
+import java.util.List;
+
 import clojure.lang.IFn;
 import com.mojang.blaze3d.vertex.PoseStack;
 import org.jspecify.annotations.Nullable;
@@ -9,6 +11,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +25,7 @@ import gloamroot.shell.PoolBlockEntity;
 public final class LivingRenderer implements BlockEntityRenderer<LivingBlockEntity, LivingRenderState> {
 	private static final IFn DRAW = Clj.fn("gloamroot.client.render", "draw");
 	private static final IFn STUDIED = Clj.fn("gloamroot.client.render", "studied?");
+	private static final IFn SWEPT = Clj.fn("gloamroot.client.render", "swept");
 
 	private final ItemModelResolver models;
 
@@ -46,6 +50,13 @@ public final class LivingRenderer implements BlockEntityRenderer<LivingBlockEnti
 
 		ItemStack waiting = entity instanceof PoolBlockEntity pool ? pool.getItem(PoolBlockEntity.IN) : ItemStack.EMPTY;
 		models.updateForTopItem(state.in, waiting, ItemDisplayContext.GROUND, entity.getLevel(), null, 0);
+
+		List<?> swept = (List<?>) SWEPT.invoke(entity, state.time);
+		state.swept = swept == null ? List.of() : swept.stream().map(stack -> {
+			ItemStackRenderState item = new ItemStackRenderState();
+			models.updateForTopItem(item, (ItemStack) stack, ItemDisplayContext.GROUND, entity.getLevel(), null, 0);
+			return item;
+		}).toList();
 	}
 
 	@Override

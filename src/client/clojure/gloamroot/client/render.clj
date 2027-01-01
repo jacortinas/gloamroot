@@ -1,175 +1,131 @@
 (ns gloamroot.client.render
   "Draws what a block model cannot: things that move with a block's memory. Render thread only."
-  (:require [gloamroot.registry :as registry]
+  (:require [gloamroot.client.broomsedge :as broomsedge]
+            [gloamroot.client.forkthorn :as forkthorn]
+            [gloamroot.client.pen :refer [cross dim face full-bright long-as mote quad submit!]]
+            [gloamroot.client.pool :as pool]
+            [gloamroot.client.strandcaster :as strandcaster]
+            [gloamroot.registry :as registry]
             [gloamroot.rules :as rules])
-  (:import (com.mojang.blaze3d.vertex PoseStack PoseStack$Pose VertexConsumer)
+  (:import (com.mojang.blaze3d.vertex PoseStack)
            (net.minecraft.client Minecraft)
-           (net.minecraft.client.renderer SubmitNodeCollector SubmitNodeCollector$CustomGeometryRenderer)
-           (net.minecraft.client.renderer.item ItemStackRenderState)
            (net.minecraft.client.renderer.rendertype RenderTypes)
            (net.minecraft.client.renderer.state.level CameraRenderState)
-           (net.minecraft.client.renderer.texture OverlayTexture)
            (net.minecraft.world.item Item)
            (net.minecraft.world.phys BlockHitResult HitResult$Type)
-           (org.joml Quaternionf)
            (gloamroot.shell LivingBlockEntity)
            (gloamroot.shell.client LivingRenderState)))
 
 (set! *warn-on-reflection* true)
 
-(def full-bright (int 0xF000F0))
-(def mana-texture (delay (registry/id "textures/block/mana.png")))
-(def pod-textures
-  "One for each kind of caster, under its own name."
-  (delay (into {} (for [[kind {:keys [role]}] rules/kinds :when (= :spreader role)]
-                    [kind (registry/id (str "textures/block/" (name kind) ".png"))]))))
-(def burst-texture (delay (registry/id "textures/effect/burst.png")))
+(def ray-texture (delay (registry/id "textures/effect/ray.png")))
 
-(defmacro ^:private submit!
-  "Draws geometry with the pose as it is now."
-  [queue poses type [pose out] & body]
-  `(.submitCustomGeometry ~(with-meta queue {:tag `SubmitNodeCollector}) ~poses ~type
-                          (reify SubmitNodeCollector$CustomGeometryRenderer
-                            (render [_# ~pose ~out] ~@body))))
+;; --- bursts --------------------------------------------------------------
 
-(def ^:private rim 0.125)
-(def ^:private floor 0.135)
-(def ^:private brim 0.44)
+(def ^:private ray-length "In blocks." 2.6)
 
-(defn- vertex [^VertexConsumer out ^PoseStack$Pose pose [x y z] [u v] [nx ny nz] color light]
-  (-> out
-      (.addVertex pose (float x) (float y) (float z))
-      (.setColor (unchecked-int color))
-      (.setUv (float u) (float v))
-      (.setOverlay OverlayTexture/NO_OVERLAY)
-      (.setLight (int light))
-      (.setNormal pose (float nx) (float ny) (float nz))))
+(defn- ribbon
+  "One flat strip from the tail of a ray to its head, turned about its own line to face the eye."
+  [out pose tail head dir eye half-tail half-head color]
+  (let [side (fn [at half] (long-as (cross (mapv - eye at) dir) half))
+        [a b] [(side tail half-tail) (side head half-head)]]
+    ;; In two, along its line. Where one end is narrower, a single quad would pull the picture to one side.
+    (face out pose [(mapv - tail a) (mapv - head b) head tail] [[0.0 1.0] [1.0 1.0] [1.0 0.5] [0.0 0.5]] [0 1 0] color full-bright)
+    (face out pose [head (mapv + head b) (mapv + tail a) tail] [[1.0 0.5] [1.0 0.0] [0.0 0.0] [0.0 0.5]] [0 1 0] color full-bright)))
 
-(defn- quad
-  "Corners run anticlockwise from the bottom left, seen from the front."
-  [out pose corners [u0 v0 u1 v1] normal color light]
-  (run! (fn [[at uv]] (vertex out pose at uv normal color light))
-        (map vector corners [[u0 v1] [u1 v1] [u1 v0] [u0 v0]])))
+(defn- draw-ray
+  "A burst: a streak of light with a bright head. `sunk` is how much of the streak has already gone into what it hit."
+  [^LivingRenderState state poses queue ^CameraRenderState camera {:keys [dir] :as shot} age sunk]
+  (let [;; Against a gold caster's, so that you can see how little copper carries, and what a bite costs.
+        left  (/ (rules/carried (.kind state) shot (long age)) (double (rules/burst-load :strandcaster)))
+        girth (+ 0.4 (* 0.6 left))
+        ;; It begins at the very point of a caster or a thorn, though it cannot hit anything that near.
+        lead  (- (double (:muzzle rules/flight)) (double strandcaster/point))
+        far   (+ lead (* (double (:speed rules/flight)) (double age)))
+        reach (- (min far (* ray-length (+ 0.55 (* 0.45 left)))) (double sunk))
+        color (rules/tint shot)
+        core  (if (:fitted shot) 0xFFF4DC 0xE6FBF8)
+        ;; What is left of it narrows as it runs in. A caster is smaller than its block, so there you see it go.
+        into  (min 0.355 (double sunk))
+        slim  (- 1.0 (* 2.8 into))
+        head  (mapv #(+ (double %1) (* into (double %2))) (rules/burst-offset dir age) dir)]
+    (when (pos? reach)
+      (let [tail (mapv #(- (double %1) (* reach (double %2))) head dir)
+            at   (.-blockPos state)
+            eye  (.-pos camera)
+            eye  [(- (.-x eye) (.getX at)) (- (.-y eye) (.getY at)) (- (.-z eye) (.getZ at))]]
+        (submit! queue poses (RenderTypes/eyes @ray-texture) [pose out]
+                 (ribbon out pose tail head dir eye (* 0.24 girth) (* 0.24 girth slim) (dim color 0.85))
+                 (ribbon out pose tail head dir eye (* 0.09 girth) (* 0.09 girth slim) (dim core 1.0)))
+        (when (zero? (double sunk))
+          (mote poses queue camera head (* 0.34 girth) (dim color 1.0))
+          (mote poses queue camera head (* 0.16 girth) 0xFFFFFFFF))))))
 
-;; --- the pool -------------------------------------------------------------
+(defonce ^{:private true :doc "Block -> {:flying {ray [shot age]}, :sinking {ray [shot age time]}}, for rays that have just hit something."} rays (atom {}))
 
-(defn- level-of
-  "How high the mana stands, breathing very slightly."
-  [fullness time]
-  (+ floor (* (- brim floor) fullness) (* 0.006 (Math/sin (* 0.08 time)))))
+(defn- sinking
+  "Which rays still have a tail to draw though their burst is gone, as [shot, age when it hit, blocks of it that have gone in].
+  The server only says that a burst is over, so this remembers how far each had come."
+  [^LivingRenderState state flying]
+  (let [at   (.-blockPos state)
+        time (double (.time state))
+        gone (fn [[_ _ then]] (* (double (:speed rules/flight)) (- time (double then))))
+        was  (@rays at)
+        sunk (into {} (filter #(<= 0.0 (double (gone (val %))) (double ray-length)))
+                   (merge (:sinking was)
+                          (into {} (for [[ray hit] (:flying was) :when (not (contains? flying ray))] [ray (conj hit time)]))))]
+    (if (or (seq flying) (seq sunk))
+      (swap! rays assoc at {:flying flying :sinking sunk})
+      (when was (swap! rays dissoc at)))
+    (map (fn [[shot age _ :as hit]] [shot age (gone hit)]) (vals sunk))))
 
-(defn- mana-surface
-  "A flat sheet that rises with the mana."
-  [out pose fullness time]
-  (let [lo    rim
-        hi    (- 1.0 rim)
-        y     (level-of fullness time)
-        drift (* 0.04 (Math/sin (* 0.02 time)))
-        a     (+ 0.05 drift)
-        b     (+ 0.95 drift)]
-    (quad out pose [[lo y hi] [hi y hi] [hi y lo] [lo y lo]] [a a b b] [0 1 0] 0xF0FFFFFF full-bright)))
+(defn- draw-bursts [^LivingRenderState state poses queue camera]
+  (let [end    (double (rules/burst-lifetime (.kind state)))
+        flying (into {} (for [shot (rules/shots (.data state))
+                              :let [age (- (.time state) (double (:born shot)))]
+                              :when (<= 0.0 age end)]
+                          ;; A bite changes what a burst carries, but not which one it is.
+                          [(dissoc shot :bitten) [shot age]]))]
+    (doseq [[shot age] (vals flying)] (draw-ray state poses queue camera shot age 0.0))
+    (doseq [[shot age gone] (sinking state flying)] (draw-ray state poses queue camera shot age gone))))
 
-(defn- floating
-  "What a hopper put in the pool, turning as it drifts round the middle."
-  [^LivingRenderState state ^PoseStack poses queue ^ItemStackRenderState item y]
-  (when-not (.isEmpty item)
-    (let [angle (* 0.012 (.time state))]
+;; --- what the twig shows --------------------------------------------------
+
+(defn- draw-bar
+  "How much mana a block holds, on a bar that hangs before it and always looks the same size. What fires has a notch
+  for every burst it could."
+  [^LivingRenderState state ^PoseStack poses queue ^CameraRenderState camera]
+  (when-let [cap (get-in rules/kinds [(.kind state) :cap])]
+    (let [at     (.-blockPos state)
+          eye    (.-pos camera)
+          gap    [(- (.-x eye) (.getX at) 0.5) (- (.-y eye) (.getY at) 0.5) (- (.-z eye) (.getZ at) 0.5)]
+          far    (max 0.01 (Math/sqrt (reduce + (map * gap gap))))
+          ;; Nearer than the block, so that nothing beside or above it hides the bar.
+          nearer (min 0.9 (* 0.5 far))
+          [x y z] (map #(+ 0.5 (* nearer (/ (double %) far))) gap)
+          size   (* 0.32 (- far nearer))
+          full   (rules/fullness (.kind state) (.data state))
+          load   (when (rules/fires? (.kind state)) (rules/burst-load (.kind state)))
+          ;; The game draws these in order of how far their middles are, so each layer comes well forward, and shrinks to match.
+          pane   (fn [out pose x0 y0 x1 y1 layer color]
+                   (let [z (* 0.05 (long layer))
+                         [x0 y0 x1 y1] (map #(* (double %) (- 1.0 (* 0.32 z))) [x0 y0 x1 y1])]
+                     (quad out pose [[x0 y0 z] [x1 y0 z] [x1 y1 z] [x0 y1 z]] [0 0 1 1] [0 1 0] color full-bright)))]
       (.pushPose poses)
-      (.translate poses (+ 0.5 (* 0.17 (Math/cos angle))) (double y) (+ 0.5 (* 0.17 (Math/sin angle))))
-      (.rotate poses (.rotationY (Quaternionf.) (float (rem (* 0.03 (.time state)) (* 2.0 Math/PI)))))
-      (.scale poses (float 0.8) (float 0.8) (float 0.8))
-      (.submit item poses ^SubmitNodeCollector queue (.lightCoords state) OverlayTexture/NO_OVERLAY 0)
+      (.translate poses (double x) (double y) (double z))
+      (.rotate poses (.-orientation camera))
+      (.scale poses (float size) (float size) (float size))
+      (submit! queue poses (RenderTypes/debugFilledBox) [pose out]
+               (pane out pose -0.52 0.38 0.52 0.48 0 0xD0101418)
+               (pane out pose -0.5 0.4 0.5 0.46 1 0xFF26343A)
+               (when (pos? full)
+                 (pane out pose -0.5 0.4 (- full 0.5) 0.46 2 0xFF5CE0D8)
+                 (pane out pose -0.5 0.44 (- full 0.5) 0.46 3 0xFFBDF0E8))
+               (when load
+                 (doseq [mana (range load cap load)
+                         :let [x (- (/ (double mana) (double cap)) 0.5)]]
+                   (pane out pose (- x 0.007) 0.4 (+ x 0.007) 0.46 4 0xFF101418))))
       (.popPose poses))))
-
-(defn- draw-pool [^LivingRenderState state poses queue]
-  (let [fullness (rules/fullness (.kind state) (.data state))
-        time     (.time state)]
-    (floating state poses queue (.in state) (level-of fullness time))
-    (when (pos? fullness)
-      (submit! queue poses (RenderTypes/entityTranslucent @mana-texture) [pose out]
-               (mana-surface out pose fullness time)))))
-
-;; --- the caster -----------------------------------------------------------
-
-(def ^:private ribs  [0.0 0.0 0.5 0.5])
-(def ^:private mouth [0.5 0.0 1.0 0.5])
-(def ^:private lip   [0.5 0.5 1.0 1.0])
-
-(defn- box
-  "A box from one corner to the other, in sixteenths. The front faces +z."
-  [out pose [x0 y0 z0] [x1 y1 z1] skin front light front-light]
-  (let [[x0 y0 z0 x1 y1 z1] (map #(/ (double %) 16.0) [x0 y0 z0 x1 y1 z1])
-        side #(quad out pose %1 skin %2 0xFFFFFFFF light)]
-    (quad out pose [[x0 y0 z1] [x1 y0 z1] [x1 y1 z1] [x0 y1 z1]] front [0 0 1] 0xFFFFFFFF front-light)
-    (side [[x1 y0 z0] [x0 y0 z0] [x0 y1 z0] [x1 y1 z0]] [0 0 -1])
-    (side [[x0 y0 z0] [x0 y0 z1] [x0 y1 z1] [x0 y1 z0]] [-1 0 0])
-    (side [[x1 y0 z1] [x1 y0 z0] [x1 y1 z0] [x1 y1 z1]] [1 0 0])
-    (side [[x0 y1 z1] [x1 y1 z1] [x1 y1 z0] [x0 y1 z0]] [0 1 0])
-    (side [[x0 y0 z0] [x1 y0 z0] [x1 y0 z1] [x0 y0 z1]] [0 -1 0])))
-
-(defn- shot-age
-  "Ticks since the burst left, with the part of a tick, or nil."
-  [^LivingRenderState state]
-  (when-let [born (:born (:shot (.data state)))] (- (.time state) (double born))))
-
-(defn- draw-pod
-  "Turned to its aim, breathing, swelling as it fills, and kicking back as it fires."
-  [^LivingRenderState state ^PoseStack poses queue]
-  (let [[dx dy dz] (:aim (.data state) [0.0 0.0 -1.0])
-        light   (.lightCoords state)
-        full    (rules/fullness (.kind state) (.data state))
-        age     (or (shot-age state) 1000.0)
-        kick    (* 0.16 (Math/exp (* -0.35 (max 0.0 (double age)))))
-        breath  (* 0.012 (Math/sin (* 0.09 (.time state))))
-        girth   (+ 0.92 (* 0.12 full) breath (* 0.6 kick))]
-    (.pushPose poses)
-    (.translate poses 0.5 0.5 0.5)
-    (.rotate poses (.rotationYXZ (Quaternionf.) (float (Math/atan2 dx dz)) (float (- (Math/asin dy))) (float 0)))
-    (.translate poses 0.0 0.0 (- kick))
-    (.scale poses (float girth) (float girth) (float (- 2.0 girth)))
-    (submit! queue poses (RenderTypes/entityCutout (@pod-textures (.kind state))) [pose out]
-             (box out pose [-5 -5 -6] [5 5 3] ribs ribs light light)
-             (box out pose [-3 -3 3] [3 3 5] lip lip light light)
-             (box out pose [-4 -4 5] [4 4 7] lip mouth light full-bright))
-    (.popPose poses)))
-
-(defn- mote
-  "A disc of light that always faces the camera. `eyes` glows and, unlike the additive energySwirl,
-  does not write depth, which would cut squares out of the motes behind it."
-  [^PoseStack poses queue ^CameraRenderState camera [x y z] size color]
-  (let [s (double size)]
-    (.pushPose poses)
-    (.translate poses (double x) (double y) (double z))
-    (.rotate poses (.-orientation camera))
-    (submit! queue poses (RenderTypes/eyes @burst-texture) [pose out]
-             (quad out pose [[(- s) (- s) 0] [s (- s) 0] [s s 0] [(- s) s 0]] [0.0 0.0 1.0 1.0] [0 1 0] color full-bright))
-    (.popPose poses)))
-
-(defn- dim [color amount]
-  (bit-or (bit-shift-left (long (* 255 (double amount))) 24) (long color)))
-
-(def tail 14)
-
-(defn- draw-burst
-  "A comet: the burst drawn again where it was a moment ago, smaller and dimmer each time."
-  [^LivingRenderState state poses queue camera]
-  (when-let [age (shot-age state)]
-    (when (<= 0.0 (double age) (double (rules/burst-lifetime (.kind state))))
-      (let [dir   (:dir (:shot (.data state)))
-            ;; Against a gold caster's, so that you can see how little copper carries.
-            left  (/ (rules/burst-mana (.kind state) (long age)) (double (rules/burst-load :sporecaster)))
-            pulse (+ 1.0 (* 0.08 (Math/sin (* 0.9 (double age)))))
-            color (get-in rules/kinds [:sporecaster :color])]
-        (dotimes [i tail]
-          (let [then (- (double age) (* 0.75 i))
-                f    (- 1.0 (/ i (double tail)))]
-            (when (pos? then)
-              (mote poses queue camera (rules/burst-offset dir then)
-                    (* 0.34 (+ 0.35 (* 0.65 left)) f) (dim color (* 0.6 f f))))))
-        (mote poses queue camera (rules/burst-offset dir age) (* 0.5 pulse (+ 0.35 (* 0.65 left))) (dim color 1.0))
-        (mote poses queue camera (rules/burst-offset dir age) (* 0.2 pulse (+ 0.5 (* 0.5 left))) 0xFFFFFFFF)))))
-
-;; --- how far a flower reaches ---------------------------------------------
 
 (defn studied?
   "Whether the player looks at this block with a Dowsing Twig in hand."
@@ -184,12 +140,11 @@
                   (.isHolding player ^Item (@registry/items "dowsing_twig"))))))
 
 (defn- draw-area
-  "A box of coloured glass as big as what the flower works on, and a tile on the ground for each block, to count by."
-  [^LivingRenderState state poses queue [reach rise]]
+  "A box of coloured glass as big as what the flower works on, and a tile on the ground for each block, to count by, so far up."
+  [^LivingRenderState state poses queue [reach rise] low]
   (let [color (get-in rules/kinds [(.kind state) :color])
         [x0 x1 y0 y1] (map double [(- (long reach)) (inc (long reach)) (- (long rise)) (inc (long rise))])
-        gap 0.06
-        low 0.02]
+        gap 0.06]
     (submit! queue poses (RenderTypes/debugFilledBox) [pose out]
              (let [pane (fn [corners alpha] (quad out pose corners [0 0 1 1] [0 1 0] (dim color alpha) full-bright))]
                (doseq [corners [[[x0 y0 x0] [x1 y0 x0] [x1 y1 x0] [x0 y1 x0]] [[x0 y0 x1] [x1 y0 x1] [x1 y1 x1] [x0 y1 x1]]
@@ -200,11 +155,21 @@
                        :let [[a b c d] [(+ x gap) (- (inc x) gap) (+ z gap) (- (inc z) gap)]]]
                  (pane [[a low c] [b low c] [b low d] [a low d]] 0.3))))))
 
+(defn swept "The items a block has just swept up, for as long as they are to be seen." [^LivingBlockEntity self time]
+  (when (= :gatherer (rules/role (.kind self))) (broomsedge/shown (.data self) time)))
+
 (defn draw [^LivingRenderState state poses queue camera]
-  (when-let [area (and (.studied state) (get-in rules/kinds [(.kind state) :area]))]
-    (draw-area state poses queue area))
+  (when-let [area (and (.studied state) (rules/area (.kind state) (.data state)))]
+    (draw-area state poses queue area 0.03))
+  ;; A Foxglove has two: where it picks up, and where it plants.
+  (when-let [area (and (.studied state) (rules/plants (.kind state) (.data state)))]
+    (draw-area state poses queue area 0.02))
+  (when (.studied state) (draw-bar state poses queue camera))
   (case (rules/role (.kind state))
-    :pool     (draw-pool state poses queue)
-    :spreader (do (draw-pod state poses queue)
-                  (draw-burst state poses queue camera))
+    :pool     (pool/draw state poses queue camera)
+    :spreader (do (strandcaster/draw state poses queue camera)
+                  (draw-bursts state poses queue camera))
+    :gatherer (broomsedge/draw state poses queue camera)
+    :splitter (do (forkthorn/draw state poses queue camera)
+                  (draw-bursts state poses queue camera))
     nil))

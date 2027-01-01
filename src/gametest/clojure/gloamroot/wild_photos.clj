@@ -102,7 +102,7 @@
     (settle! context)
     (.takeScreenshot context ^TestScreenshotOptions (.withSize (TestScreenshotOptions/of (str "30-wild-" plant)) 1280 720))))
 
-(defn shoot [^ClientGameTestContext context]
+(defn- shoot-all! [^ClientGameTestContext context]
   (with-open [game (-> (.worldBuilder context)
                        (.setUseConsistentSettings false)
                        (.adjustSettings (reify Consumer (accept [_ state] (.setSeed ^WorldCreationUiState state "42"))))
@@ -119,3 +119,6 @@
         (doseq [p plants :when (found p)] (photo! context game (first (found p))))
         (when-not (and (found "greyroot") (< 1 (count found)))
           (throw (AssertionError. (str "something should grow in " spots " spots, found " (keys found)))))))))
+
+(defn shoot [context]
+  (when-not (System/getenv "GLOAMROOT_ONLY") (shoot-all! context)))

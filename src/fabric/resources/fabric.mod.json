@@ -8,7 +8,9 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": ["gloamroot.shell.GloamrootMod"],
-		"client": ["gloamroot.shell.client.GloamrootClient"]
+		"client": ["gloamroot.shell.client.GloamrootClient"],
+		"jei_mod_plugin": ["gloamroot.shell.client.JeiPages"],
+		"jade": ["gloamroot.shell.JadeLines"]
 	},
 	"accessWidener": "gloamroot.classtweaker",
 	"depends": {

@@ -13,17 +13,16 @@
 
 (defn flight
   "start, journey, t in 0..1 and a random seed -> [x y z size alpha].
-  Leaves slowly, arcs up, winds around its own path, and shrinks into the target."
+  Leaves slowly, arcs up a little, and shrinks into the target. All that make the same journey keep to one line, like
+  beads on a thread: the seed only says how big each is, and how fast."
   ^doubles [^doubles start ^doubles journey ^double t ^double seed]
   (let [far    (length journey)
         ease   (* t t (- 3.0 (* 2.0 t)))
         swell  (Math/sin (* Math/PI t))
-        arc    (* swell (min 1.2 (* 0.22 far)))
-        turn   (* 2.0 Math/PI (+ seed (* 1.5 t)))
-        radius (* swell (min 0.22 (* 0.08 far)))]
+        arc    (* swell (min 0.6 (* 0.12 far)))]
     (double-array
-     [(+ (aget start 0) (* ease (aget journey 0)) (* radius (Math/cos turn)))
+     [(+ (aget start 0) (* ease (aget journey 0)))
       (+ (aget start 1) (* ease (aget journey 1)) arc)
-      (+ (aget start 2) (* ease (aget journey 2)) (* radius (Math/sin turn)))
-      (* (+ 0.11 (* 0.12 seed)) (+ 0.3 swell))
+      (+ (aget start 2) (* ease (aget journey 2)))
+      (* (+ 0.07 (* 0.05 seed)) (+ 0.3 swell))
       (min 1.0 (* 2.0 swell))])))

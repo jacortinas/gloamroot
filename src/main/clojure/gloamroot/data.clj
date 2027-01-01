@@ -17,10 +17,19 @@
 (defn- direction? [v] (and (three? number? v) (< 0.99 (double (reduce + (map #(* (double %) (double %)) v))) 1.01)))
 (defn- item? [s] (and (string? s) (some? (re-matches #"[a-z0-9_.-]+:[a-z0-9_./-]+" s))))
 
+(defn- fitting? [v] (contains? rules/fittings v))
+(defn- shot? [v] (and (map? v) (direction? (:dir v)) (nat-int? (:born v)) (amount? (:bitten v 0))
+                      ;; Only what bites can have bitten.
+                      (if (contains? v :fitted) (fitting? (:fitted v)) (not (contains? v :bitten)))))
+
+(defn- swept? "An item, where it lay as seen from the block, and the way to where it went." [v]
+  (and (vector? v) (= 3 (count v)) (item? (v 0)) (three? #(and (number? %) (< -32.0 (double %) 32.0)) (v 1)) (three? #{-1 0 1} (v 2))))
+
 (def ^:private checks
   {:mana    amount?
    :burn    amount?
    :rest    amount?
+   :since   nat-int?
    :search  amount?
    :chew    amount?
    :digest  amount?
@@ -29,7 +38,19 @@
    :foods   #(and (vector? %) (<= (count %) 6) (every? item? %))
    :link    place?
    :aim     direction?
-   :shot    #(and (map? %) (direction? (:dir %)) (nat-int? (:born %)))})
+   :shot    shot?
+   :fitted  fitting?
+   :exact   boolean?
+   :hit     #(and (shot? %) (contains? #{0 1 2 3 4} (:lit %)))
+   ;; Four from a plus, and four more if it was turned while they flew.
+   :shots   #(and (vector? %) (<= 1 (count %) 8) (every? shot? %))
+   :turned  boolean?
+   :snipped boolean?
+   :mode    #{:except :any}
+   :swung   nat-int?
+   :fired   nat-int?
+   :fed     #(and (map? %) (<= (count %) 8) (every? place? (keys %)) (every? nat-int? (vals %)))
+   :swept   #(and (map? %) (nat-int? (:born %)) (vector? (:things %)) (<= 1 (count (:things %)) 5) (every? swept? (:things %)))})
 
 (defn- sound? [data]
   (and (map? data)
@@ -49,6 +70,9 @@
   (let [data (parse text)]
     (when (sound? data)
       (cond-> (select-keys data (keys checks))
-        ;; The only map within the map. Reading copes with deeper nesting than writing does.
-        (:shot data) (update :shot select-keys [:dir :born])
+        ;; Reading copes with deeper nesting than writing does, so keep only what is known within a burst as well.
+        (:shot data)  (update :shot select-keys [:dir :born :fitted :bitten])
+        (:hit data)   (update :hit select-keys [:dir :born :lit])
+        (:swept data) (update :swept select-keys [:born :things])
+        (:shots data) (update :shots (partial mapv #(select-keys % [:dir :born])))
         (:mana data) (update :mana min (get-in rules/kinds [kind :cap] 0))))))

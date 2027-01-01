@@ -29,6 +29,7 @@ public final class GloamrootNeoForgeClient {
 
 			if (event.getRegistryKey().equals(ClientRegistries.BLOCK_ENTITY_RENDERER)) {
 				Clj.call("gloamroot.client.sky", "register!");
+				Clj.call("gloamroot.client.recipes", "register!");
 			}
 		});
 	}

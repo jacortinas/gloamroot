@@ -1,16 +1,22 @@
 (ns gloamroot.garden-test
   "The garden in a real Minecraft server."
-  (:require [gloamroot.infusions :refer [infusion]]
+  (:require [gloamroot.farm :as farm]
+            [gloamroot.infusions :refer [infusion]]
             [gloamroot.pipes :as pipes]
             [gloamroot.registry :as registry]
             [gloamroot.rules :as rules]
+            [gloamroot.tree-farm :as tree-farm]
+            [gloamroot.twig :as twig]
             [gloamroot.wild :as wild]
             [gloamroot.world :as world])
-  (:import (java.util List)
+  (:import (com.mojang.serialization Codec)
+           (java.util List)
            (net.minecraft.core BlockPos Direction)
            (net.minecraft.core.component DataComponents)
            (net.minecraft.core.registries BuiltInRegistries Registries)
            (net.minecraft.gametest.framework GameTestHelper)
+           (net.minecraft.nbt NbtOps TagParser)
+           (net.minecraft.world.entity.decoration ItemFrame)
            (net.minecraft.world.entity.item ItemEntity)
            (net.minecraft.world Container InteractionHand)
            (net.minecraft.world.item Item ItemStack Items)
@@ -19,9 +25,11 @@
            (net.minecraft.resources Identifier ResourceKey)
            (net.minecraft.world.level GameType)
            (net.minecraft.world.level.biome Biome)
-           (net.minecraft.world.level.block AbstractFurnaceBlock Block Blocks CropBlock)
+           (net.minecraft.world.level.block AbstractFurnaceBlock Block Blocks ComparatorBlock CropBlock FarmlandBlock RedstoneLampBlock
+                                            SaplingBlock)
            (net.minecraft.world.level.block.entity AbstractFurnaceBlockEntity BlockEntity HopperBlockEntity)
            (net.minecraft.world.level.block.state BlockState)
+           (net.minecraft.world.level.block.state.properties BlockStateProperties)
            (net.minecraft.world.level.levelgen.placement PlacedFeature)
            (net.minecraft.world.phys AABB)
            (gloamroot.shell CopperBlock Greyroot LivingBlockEntity PoolBlockEntity)))
@@ -50,6 +58,8 @@
         entity  (ItemEntity. (.getLevel h) (double x) (double y) (double z) (ItemStack. item (int n)) 0.0 0.0 0.0)]
     (.addFreshEntity (.getLevel h) entity)))
 
+(defn- block-at [^GameTestHelper h ^BlockPos pos] (.getBlock (.getBlockState h pos)))
+
 (defn- lying-around
   "How many items lie within reach of a block."
   [^GameTestHelper h ^BlockPos pos]
@@ -57,9 +67,9 @@
                  (.getEntitiesOfClass (.getLevel h) ItemEntity (.inflate (AABB. (.absolutePos h pos)) 4.0)))))
 
 (defn- caster!
-  "A full Sporecaster at one spot, aimed at another."
+  "A full Strandcaster at one spot, aimed at another."
   [^GameTestHelper h ^BlockPos pos ^BlockPos target mana]
-  (put! h pos :sporecaster)
+  (put! h pos :strandcaster)
   (.remember (living h pos) {:mana mana} true)
   (let [[x y z] (real h target)]
     (world/aim-at! (.getLevel h) (real h pos) [(+ x 0.5) (+ y 0.3) (+ z 0.5)])))
@@ -137,7 +147,7 @@
   (let [caster (at 1 1 1) pool (at 5 1 1)]
     (ground! h)
     (put! h pool :stillpool)
-    (.remember (living h pool) {:mana 10000} true)
+    (.remember (living h pool) {:mana 1000000} true)
     (caster! h caster pool 500)
     (.runAfterDelay h 40 (fn [] (.assertTrue h (= 500 (mana h caster)) "nothing should be fired at a full pool") (.succeed h)))))
 
@@ -161,20 +171,95 @@
     (.setBlock h (.below pos) Blocks/FARMLAND)
     (.setBlock h pos Blocks/WHEAT)))
 
+(defn- field!
+  "Something planted wherever there is nothing yet, on watered farmland. Returns where. One of the loaders tests in the
+  dark, where nothing grows, so there are lamps."
+  [^GameTestHelper h ^BlockState plant]
+  (doseq [^BlockPos lamp [(at 6 1 1) (at 1 1 6) (at 7 1 7)]] (.setBlock h lamp Blocks/GLOWSTONE))
+  (let [^BlockState plant plant
+        spots (vec (for [x (range 8) z (range 8) :let [spot (at x 1 z)] :when (.isAir (.getBlockState h spot))] spot))]
+    (doseq [^BlockPos spot spots]
+      (.setBlock h (.below spot) ^BlockState (.setValue (.defaultBlockState Blocks/FARMLAND) FarmlandBlock/MOISTURE (int 7)))
+      (.setBlock h spot plant))
+    spots))
+
 (defn- age [^GameTestHelper h pos]
   (let [state (.getBlockState h pos)
         block (.getBlock state)]
     (if (instance? CropBlock block) (.getAge ^CropBlock block state) -1)))
 
+;; --- mana goes anywhere ----------------------------------------------------
+
+(defn- fill! [^GameTestHelper h pos amount]
+  (let [self (living h pos)] (.remember self (assoc (.data self) :mana amount) true)))
+
+(defn a-caster-drinks-from-a-pool
+  "From the pool it touches into another, and never from one it is not sending on."
+  [^GameTestHelper h]
+  (let [from (at 1 1 1) caster (at 2 1 1) to (at 6 1 1) idle (at 2 1 6) kept (at 1 1 6)]
+    (ground! h)
+    (doseq [pos [from to kept]] (put! h pos :stillpool))
+    (fill! h from 480)
+    (fill! h kept 480)
+    (caster! h caster to 0)
+    (caster! h idle (at 2 1 7) 0)
+    (until h "all of the first pool should end in the second, and a caster aimed at nothing should drink nothing"
+           #(= [0 480 480 0] [(mana h from) (mana h to) (mana h kept) (mana h idle)]))))
+
+(defn a-burst-waters-a-flower
+  "A Rainbell with no pool in reach, fed by shots alone."
+  [^GameTestHelper h]
+  (let [caster (at 1 1 1) bell (at 5 1 5)]
+    (ground! h)
+    (put! h bell :rainbell)
+    (caster! h caster bell 480)
+    (let [crops (field! h (.defaultBlockState Blocks/WHEAT))]
+      (until h "the wheat should grow on what was fired at the bell"
+             #(and (zero? (mana h caster)) (<= 4 (reduce + (map (partial age h) crops))))))))
+
+(defn a-forkthorn-feeds-four [^GameTestHelper h]
+  (let [fork (at 4 1 4) pools [(at 1 1 4) (at 7 1 4) (at 4 1 1) (at 4 1 7)] caster (at 1 1 1)]
+    (ground! h)
+    (put! h fork :forkthorn)
+    (doseq [pool pools] (put! h pool :stillpool))
+    (caster! h caster fork 320)
+    (until h "two bursts should be shared out evenly by a Forkthorn hit from the corner"
+           #(= [80 80 80 80 0] (conj (mapv (partial mana h) pools) (mana h fork))))))
+
+(defn a-forkthorn-turns [^GameTestHelper h]
+  (let [fork (at 4 1 4) pools [(at 2 1 2) (at 6 1 6) (at 2 1 6) (at 6 1 2)] straight (at 1 1 4)]
+    (ground! h)
+    (put! h fork :forkthorn)
+    (doseq [pool (conj pools straight)] (put! h pool :stillpool))
+    (world/swing! (.getLevel h) (real h fork))
+    (fill! h fork 160)
+    (until h "turned, it should fire into the corners and not straight on"
+           #(= [40 40 40 40 0] (mapv (partial mana h) (conj pools straight))))))
+
+(defn forkthorns-do-not-bicker
+  "What one sends another must not come back."
+  [^GameTestHelper h]
+  (let [one (at 1 1 3) two (at 6 1 3)]
+    (ground! h)
+    (doseq [pos [one two]] (put! h pos :forkthorn))
+    (fill! h one 160)
+    (.runAfterDelay h 300 (fn []
+                            (.assertTrue h (= [0 160] [(mana h one) (mana h two)])
+                                         (str "all should be with the second, found " (mana h one) " and " (mana h two)))
+                            (.succeed h)))))
+
+;; --- growth ---------------------------------------------------------------
+
 (defn mana-becomes-growth [^GameTestHelper h]
-  (let [flower (at 2 1 2) crop (at 4 1 2) pool (at 5 1 5)]
+  (let [flower (at 3 1 3) pool (at 5 1 5)]
     (ground! h)
     (put! h pool :stillpool)
-    (.remember (living h pool) {:mana 1000} true)
+    (.remember (living h pool) {:mana 5000} true)
     (put! h flower :rainbell)
-    (wheat! h crop)
-    (until h "the wheat should ripen and the pool should have paid for it"
-           #(and (= 7 (age h crop)) (<= (mana h pool) (- 1000 40))))))
+    (let [crops (field! h (.defaultBlockState Blocks/WHEAT))]
+      (until h "the wheat should grow and the pool should have paid for it"
+             #(let [grown (long (reduce + (map (partial age h) crops)))]
+                (and (<= 8 grown) (<= (+ (mana h pool) (mana h flower)) (- 5000 (* 5 grown)))))))))
 
 (defn dry-pool-grows-nothing [^GameTestHelper h]
   (let [flower (at 2 1 2) pool (at 5 1 5)]
@@ -268,7 +353,8 @@
     (doseq [[from _ price under?] all]
       (.assertTrue h (<= (long price) (cap :stillpool)) (str "a full pool should be able to pay for " from))
       (when-not under?
-        (.assertTrue h (> (long price) (cap (rules/aged :copper_basin 3))) (str "and no copper basin for " from))))
+        (.assertTrue h (boolean (< (long (cap (rules/aged :copper_basin 2))) (long price) (long (cap (rules/aged :copper_basin 3)))))
+                     (str "and of copper basins only the greenest for " from))))
     (.succeed h)))
 
 ;; --- hoppers and pipes ----------------------------------------------------
@@ -287,13 +373,12 @@
 (defn hoppers-feed-a-pool [^GameTestHelper h]
   (let [top (at 3 3 3) pool (at 3 2 3) bottom (at 3 1 3)]
     (ground! h)
-    (hopper! h bottom nil 0)
+    (.setBlock h bottom Blocks/STONE)
     (pool! h pool 10000)
     (hopper! h top Items/IRON_INGOT 5)
     (until h "iron goes in at the top, three Dewsteel are thrown out into the world, and the rest waits for mana"
            #(and (= {"gloamroot:dewsteel_ingot" 3} (lying h pool))
                  (= {"minecraft:iron_ingot" 2} (merge-with + (held h pool) (held h top)))
-                 (= {} (held h bottom))
                  (= 1000 (mana h pool))))))
 
 (defn a-pool-refuses-what-it-cannot-change [^GameTestHelper h]
@@ -391,33 +476,276 @@
                            (until h "but without the Changestone it should come out"
                                   #(and (= {"minecraft:cobblestone" 4} (lying h pool)) (= {} (held h pool))))))))
 
+;; --- the crate and the first old guide ------------------------------------
+
+(defn- crate! [^GameTestHelper h ^BlockPos pos] (.setBlock h pos (plain "hollow_crate")))
+
+(defn- drops-at "Where things lie in a block, measured from its corner." [^GameTestHelper h ^BlockPos pos]
+  (let [[x _ z] (real h pos)]
+    (set (map (fn [^ItemEntity e] [(- (.getX e) (double x)) (- (.getZ e) (double z))])
+              (.getEntitiesOfClass (.getLevel h) ItemEntity (AABB. (.absolutePos h pos)))))))
+
+(defn a-crate-drops-straight-down [^GameTestHelper h]
+  (let [crate (at 3 4 3) floor (at 3 1 3)]
+    (ground! h)
+    (crate! h crate)
+    (hopper! h (.above crate) Items/STICK 5)
+    (until h "all five should lie in the very middle of the block below"
+           #(and (= [{} {}] [(held h crate) (held h (.above crate))]) (= {"minecraft:stick" 5} (lying h floor)) (= #{[0.5 0.5]} (drops-at h floor))))))
+
+(defn a-blocked-crate-waits
+  "With a block in the way it holds what it has. A hopper leaves room enough, and takes what falls in."
+  [^GameTestHelper h]
+  (let [shut (at 2 2 2) open (at 5 2 5)]
+    (ground! h)
+    (doseq [^BlockPos pos [shut open]] (crate! h pos) (hopper! h (.above pos) Items/STICK 3))
+    (.setBlock h (.below ^BlockPos shut) Blocks/STONE)
+    (hopper! h (.below ^BlockPos open) nil 0)
+    (.runAfterDelay h 50 (fn []
+                           (.assertTrue h (= {"minecraft:stick" 3} (held h shut)) "nothing should leave a blocked crate")
+                           (.assertTrue h (= {"minecraft:stick" 3} (held h (.below ^BlockPos open))) "the hopper below should have them all")
+                           (.setBlock h (.below ^BlockPos shut) Blocks/AIR)
+                           (until h "once there is room they should fall" #(= {"minecraft:stick" 3} (lying h (.below ^BlockPos shut))))))))
+
+(defn redstone-spares-what-a-crate-drops
+  "It drops all the same, but every plant leaves it alone for ten seconds longer, the Emberbell too."
+  [^GameTestHelper h]
+  (let [crate (at 3 3 3) bell (at 2 1 3) flower (at 5 1 3) barrel (at 6 1 3) floor (at 3 1 3)]
+    (ground! h)
+    (crate! h crate)
+    (.setBlock h (at 4 3 3) Blocks/REDSTONE_BLOCK)
+    (put! h bell :emberbell)
+    (put! h flower :broomsedge)
+    (.setBlock h barrel Blocks/BARREL)
+    (hopper! h (.above crate) Items/COAL 1)
+    (.runAfterDelay h 15 (fn [] (.assertTrue h (= {"minecraft:coal" 1} (lying h floor)) "redstone should not hold it back")))
+    (.runAfterDelay h 250 (fn [] (.assertTrue h (= {"minecraft:coal" 1} (lying h floor)) "after twelve seconds it should still lie there")))
+    (.runAfterDelay h 285 (fn []
+                            (.assertTrue h (= [{} {}] [(lying h floor) (held h barrel)]) "after thirteen it should be gone, but not to the barrel")
+                            (.assertTrue h (pos? (long (:burn (.data (living h bell)) 0))) "as the Emberbell comes first")
+                            (.succeed h)))))
+
+(defn a-crate-keeps-what-it-holds [^GameTestHelper h]
+  (let [pos (at 3 1 3) level (.getLevel h) registry (.registryAccess level) there (.absolutePos h pos)]
+    (ground! h)
+    (crate! h pos)
+    (.assertTrue h (= 7 (long (pipes/push! level there Direction/NORTH Items/STICK 7))) "a pipe should be able to fill it")
+    (.assertTrue h (zero? (long (pipes/pull! level there Direction/DOWN Items/STICK 7))) "but not to empty it")
+    (let [crate (.getBlockEntity level there)
+          copy  (BlockEntity/loadStatic there (.getBlockState crate) (.saveWithFullMetadata crate registry) registry)]
+      (.assertTrue h (= 7 (.getCount (.getItem ^Container copy 0))) "it should remember that through a save"))
+    (.destroyBlock level there false)
+    (.assertTrue h (= {"minecraft:stick" 7} (lying h pos)) (str "broken, it should drop all of it, found " (lying h pos)))
+    (.succeed h)))
+
+(defn the-old-farm-runs
+  "The best-known Endoflame farm, from the days of Minecraft 1.7: a hopper feeds a crate over a wooden pressure plate, and
+  the plate locks the hopper. No timers. Only the names of the blocks are ours."
+  [^GameTestHelper h]
+  (let [most     (volatile! 0)
+        burning  (fn [] (count (filter #(pos? (long (:burn (.data (living h (apply at %))) 0))) farm/flowers)))
+        coal     (fn [pos] (get (held h (apply at pos)) "minecraft:charcoal" 0))]
+    (ground! h)
+    (doseq [[pos block] farm/blocks] (.setBlock h ^BlockPos (apply at pos) ^BlockState (farm/state block)))
+    (world/aim-at! (.getLevel h) (real h (apply at farm/caster)) (world/middle (real h (apply at farm/pool))))
+    (.setItem ^Container (.getBlockEntity (.getLevel h) (.absolutePos h (apply at farm/chest))) 0 (ItemStack. Items/CHARCOAL 32))
+    (.onEachTick h (fn [] (vswap! most max (get (lying h (apply at farm/plate)) "minecraft:charcoal" 0))))
+    (.runAfterDelay h 780
+                    (fn []
+                      (let [plate (get (lying h (apply at farm/plate)) "minecraft:charcoal" 0)
+                            eaten (- 32 (long (reduce + plate (map coal [farm/chest farm/hopper farm/crate]))))
+                            left  (reduce + (map #(long (:burn (.data (living h (apply at %))) 0)) farm/flowers))
+                            made  (long (reduce + (map #(mana h (apply at %)) (conj farm/flowers farm/caster farm/pool))))
+                            due   (- (* 1200 eaten) (quot (* 3 (long left)) 2))]
+                        (println "gloamroot: the old farm has burned" eaten "charcoal, with" (burning) "flowers lit," plate "waiting and"
+                                 (mana h (apply at farm/pool)) "mana in the pool. Never more than" @most "lay on the plate.")
+                        (.assertTrue h (boolean (= 6 eaten (burning))) (str "each flower should have taken one piece, found " eaten " eaten and " (burning) " lit"))
+                        (.assertTrue h (boolean (= 1 plate @most)) (str "only one should ever lie on the plate, found " @most))
+                        (.assertTrue h (boolean (<= 0 (- due made) 170)) (str "no mana should be lost: " due " due and " made " found"))
+                        (.succeed h))))))
+
+;; --- trees ----------------------------------------------------------------
+
+(defn the-old-tree-farm-runs
+  "A tree farm from 2014 with no redstone in it, on its own saplings. It is done when it has planted ten more than it was given."
+  [^GameTestHelper h]
+  (let [level   (.getLevel h)
+        [x _ z :as origin] (real h (at 16 1 0))
+        there   #(mapv + origin %)
+        saplings #(into #{} (filter (fn [pos] (.is (.getBlockState level (world/->pos (there pos))) Blocks/OAK_SAPLING))) tree-farm/trees)
+        before  (volatile! #{})
+        planted (volatile! 0)]
+    ;; It is wider than the test's own box, and nothing falls or ages outside that by itself.
+    (doseq [cx (range (dec (quot x 16)) (+ 2 (quot x 16))) cz (range (dec (quot z 16)) (+ 2 (quot z 16)))]
+      (.setChunkForced level (int cx) (int cz) true))
+    (tree-farm/build! level origin)
+    (.onEachTick h (fn []
+                     (let [now (saplings)]
+                       (vswap! planted + (count (remove @before now)))
+                       (vreset! before now))))
+    (.succeedWhen h (fn []
+                      (let [^Container chest (.getBlockEntity level (world/->pos (there tree-farm/logs)))
+                            logs (reduce + (map #(.getCount (.getItem chest (int %))) (range (.getContainerSize chest))))]
+                        (.assertTrue h (boolean (<= (+ 10 (long tree-farm/thrown-in)) (long @planted)))
+                                     (str "it should live on its own saplings, planted " @planted))
+                        (.assertTrue h (boolean (<= 60 (long logs))) (str "and bring in the wood, found " logs)))))))
+
+(defn- biter!
+  "A Strandcaster with so much mana that bites, aimed along a row of blocks at a pool."
+  [^GameTestHelper h ^BlockPos pos pool mana]
+  (put! h pool :stillpool)
+  (caster! h pos pool mana)
+  (world/fit! (.getLevel h) (real h pos) :gnawthorn))
+
+(defn a-bite-cuts-and-flies-on
+  "It costs 24 mana a block, and what the block drops lies where it was."
+  [^GameTestHelper h]
+  (let [caster (at 1 1 1) pool (at 7 1 1)]
+    (ground! h)
+    (doseq [x [3 4 5]] (.setBlock h (at x 1 1) Blocks/OAK_LOG))
+    (biter! h caster pool 160)
+    (until h "three logs should fall, and the pool get the rest"
+           #(and (= [88 0] [(mana h pool) (mana h caster)])
+                 (= 3 (long (lying-around h (at 4 1 1))))
+                 (every? (fn [x] (= Blocks/AIR (block-at h (at x 1 1)))) [3 4 5])))))
+
+(defn a-bite-runs-dry
+  "160 mana pays for six. The seventh stops it."
+  [^GameTestHelper h]
+  ;; Beside the test's own box, which is too short.
+  (let [caster (at 12 2 0)]
+    (doseq [z (range 2 9)] (.setBlock h (at 12 2 z) Blocks/OAK_LOG))
+    (biter! h caster (at 12 2 10) 160)
+    (.succeedWhen h (fn []
+                      (.assertTrue h (and (zero? (mana h caster)) (nil? (:shot (.data (living h caster))))) "the burst should be spent")
+                      (.assertTrue h (= [8] (filterv #(= Blocks/OAK_LOG (block-at h (at 12 2 %))) (range 2 9))) "on the first six logs")
+                      (.assertTrue h (zero? (mana h (at 12 2 10))) "and none of it reach the pool")))))
+
+(defn some-things-are-too-hard-to-bite [^GameTestHelper h]
+  (let [rows [[1 Blocks/BEDROCK false] [3 Blocks/OBSIDIAN true] [5 (@registry/blocks :copper_basin) false]]]
+    (ground! h)
+    (doseq [[z ^Block wall _] rows]
+      (.setBlock h (at 4 1 z) wall)
+      (biter! h (at 1 1 z) (at 7 1 z) 160))
+    (.runAfterDelay h 80 (fn []
+                           (doseq [[z ^Block wall through?] rows]
+                             (.assertTrue h (= through? (not= wall (block-at h (at 4 1 z)))) (str wall " should " (if through? "give way" "hold"))))
+                           (.assertTrue h (= 160 (mana h (at 1 1 1))) "and nobody fires at bedrock")
+                           (.succeed h)))))
+
+(defn a-caster-wears-what-it-is-given
+  "By hand: on with one click, off with an empty one, and it falls out when the caster is broken."
+  [^GameTestHelper h]
+  (let [caster (at 3 1 3)
+        thorn  ^Item (@registry/items "gnawthorn")
+        player (.makeMockPlayer h GameType/SURVIVAL)
+        worn   #(:fitted (.data (living h caster)))
+        click! (fn [^ItemStack stack]
+                 (.setItemInHand player InteractionHand/MAIN_HAND stack)
+                 ;; The helper's own click passes by what listens for clicks, and that is all there is to this.
+                 (#'twig/fit player (.getLevel h) InteractionHand/MAIN_HAND (real h caster) (@registry/items "dowsing_twig")))]
+    (ground! h)
+    (put! h caster :strandcaster)
+    (click! (ItemStack. thorn 3))
+    (.assertTrue h (= [:gnawthorn 2] [(worn) (.getCount (.getMainHandItem player))]) "it should take one of three")
+    (click! ItemStack/EMPTY)
+    (.assertTrue h (and (nil? (worn)) (.contains (.getInventory player) (ItemStack. thorn))) "and give it back to an empty hand")
+    (click! (ItemStack. thorn))
+    (.destroyBlock (.getLevel h) (.absolutePos h caster) true)
+    (.assertTrue h (= {"gloamroot:strandcaster" 1 "gloamroot:gnawthorn" 1} (lying h caster)) (str "broken, it should drop both, found " (lying h caster)))
+    (.succeed h)))
+
+(defn- frame! "An item frame on the north side of a block." [^GameTestHelper h ^BlockPos pos ^Item shows]
+  (let [frame (ItemFrame. (.getLevel h) (.absolutePos h (.north pos)) Direction/NORTH)]
+    (.setItem frame (ItemStack. shows))
+    (.addFreshEntity (.getLevel h) frame)))
+
+(defn- plot!
+  "A Foxglove on a hill of dirt, two high, with stone all about and dirt in those places."
+  [^GameTestHelper h dirt]
+  (ground! h)
+  (doseq [pos (concat [(at 3 0 3) (at 3 1 3)] dirt)] (.setBlock h ^BlockPos pos Blocks/DIRT))
+  (put! h (at 3 2 3) :foxglove))
+
+(defn a-foxglove-plants-on-its-own-kind-of-ground [^GameTestHelper h]
+  (let [near (at 1 0 1) far (at 7 0 7)]
+    (plot! h [near far])
+    (drop! h (at 5 1 3) Items/OAK_SAPLING 3)
+    ;; This cannot be planted, and that will not stand on dirt. Neither should hold it up.
+    (drop! h (at 5 1 4) Items/STICK 1)
+    (drop! h (at 5 1 2) Items/WHEAT_SEEDS 1)
+    (.runAfterDelay h 110 (fn []
+                            (.assertTrue h (= [Blocks/OAK_SAPLING Blocks/OAK_SAPLING] (map #(block-at h (.above ^BlockPos %)) [near far]))
+                                         "one on each of the two patches, up to four blocks away")
+                            (.assertTrue h (= {"minecraft:oak_sapling" 1 "minecraft:stick" 1 "minecraft:wheat_seeds" 1} (lying h (at 5 1 3)))
+                                         (str "and nothing on stone, so the third should lie there, found " (lying h (at 5 1 3))))
+                            (.succeed h)))))
+
+(defn a-foxglove-minds-frames-and-redstone [^GameTestHelper h]
+  (let [patch (at 1 0 1) above (.above patch)]
+    (plot! h [patch])
+    ;; On the lower block of its hill, which is level with the ground, so the ground beside that has to go.
+    (.setBlock h (at 3 0 2) Blocks/AIR)
+    (frame! h (at 3 0 3) Items/BIRCH_SAPLING)
+    (.setBlock h (at 2 2 3) Blocks/REDSTONE_BLOCK)
+    (drop! h (at 4 1 4) Items/OAK_SAPLING 1)
+    (drop! h (at 4 1 4) Items/BIRCH_SAPLING 1)
+    (.runAfterDelay h 90 (fn []
+                           (.assertTrue h (= Blocks/AIR (block-at h above)) "redstone should stop it")
+                           (.setBlock h (at 2 2 3) Blocks/AIR)
+                           (until h "then it should plant what the frame shows" #(= Blocks/BIRCH_SAPLING (block-at h above)))))))
+
+(defn a-foxglove-can-look-closely
+  "By kind, snowy podzol is as good as any. When told to look closely, it is not."
+  [^GameTestHelper h]
+  (let [snowy (at 1 0 1) flower (at 3 2 3)
+        white (.setValue (.defaultBlockState Blocks/PODZOL) BlockStateProperties/SNOWY true)
+        drop1 #(drop! h (at 4 1 4) Items/OAK_SAPLING %)]
+    (plot! h [])
+    (.setBlock h snowy ^BlockState white)
+    (.setBlock h (at 3 0 3) Blocks/PODZOL)
+    (.assertTrue h (boolean (world/exact! (.getLevel h) (real h flower))) "the twig should turn it on")
+    (drop1 1)
+    (.runAfterDelay h 90 (fn []
+                           (.assertTrue h (= Blocks/AIR (block-at h (.above snowy))) "it should find no ground just like its own")
+                           (.assertTrue h (not (world/exact! (.getLevel h) (real h flower))) "and off again")
+                           (until h "then any podzol will do" #(= Blocks/OAK_SAPLING (block-at h (.above snowy))))))))
+
 ;; --- sweeping up ----------------------------------------------------------
 
 (defn- fill-up! "Every slot of a container, with 64 of something." [^GameTestHelper h ^BlockPos pos ^Item item]
   (let [^Container slots (.getBlockEntity (.getLevel h) (.absolutePos h pos))]
     (dotimes [i (.getContainerSize slots)] (.setItem slots i (ItemStack. item 64)))))
 
-(defn a-broomsedge-sweeps-up [^GameTestHelper h]
-  (let [flower (at 1 1 1) chest (at 1 1 2) near (at 5 1 5) far (at 7 1 7)]
+(declare block-at)
+
+(defn a-broomsedge-sweeps-up
+  "Everything within six blocks at once, after three seconds."
+  [^GameTestHelper h]
+  (let [flower (at 0 1 0) chest (at 0 1 1) near [(at 6 1 6) (at 3 1 3) (at 6 1 0)] far (at 7 1 3)]
     (ground! h)
     (put! h flower :broomsedge)
     (.setBlock h chest Blocks/CHEST)
-    (doseq [pos [near far]] (drop! h pos Items/COBBLESTONE 20))
-    (until h "what lies near should end in the chest, and what lies far should stay"
-           #(and (= {"minecraft:cobblestone" 20} (held h chest) (lying h far)) (= {} (lying h near))))))
+    (doseq [pos (conj near far)] (drop! h pos Items/COBBLESTONE 40))
+    (.runAfterDelay h 55 (fn [] (.assertTrue h (= {} (held h chest)) "it should leave things a while")))
+    (.runAfterDelay h 70 (fn []
+                           (.assertTrue h (= [{"minecraft:cobblestone" 120} {"minecraft:cobblestone" 40}] [(held h chest) (lying h far)])
+                                        (str "what lies near should all be in the chest, and what lies far should stay, found " (held h chest)))
+                           (.assertTrue h (= (repeat 3 "minecraft:cobblestone") (map first (get-in (.data (living h flower)) [:swept :things]))) "and it should remember them, for show")
+                           (.succeed h)))))
 
-(defn a-broomsedge-sorts
-  "Things go where there are some already, and else to whichever has room."
+(defn a-broomsedge-fills-one-chest-after-another
+  "In a fixed order, whatever they hold already."
   [^GameTestHelper h]
-  (let [flower (at 3 1 3) other (at 2 1 3) kin (at 4 1 3)]
+  (let [flower (at 3 1 3) first-chest (at 2 1 3) second-chest (at 4 1 3)]
     (ground! h)
     (put! h flower :broomsedge)
-    (doseq [pos [other kin]] (.setBlock h ^BlockPos pos Blocks/BARREL))
-    (.setItem ^Container (.getBlockEntity (.getLevel h) (.absolutePos h kin)) 5 (ItemStack. Items/DIRT 1))
+    (doseq [pos [first-chest second-chest]] (.setBlock h ^BlockPos pos Blocks/BARREL))
+    (fill-up! h first-chest Items/COBBLESTONE)
+    (.setItem ^Container (.getBlockEntity (.getLevel h) (.absolutePos h first-chest)) 5 (ItemStack. Items/DIRT 60))
     (drop! h (at 3 1 5) Items/DIRT 12)
-    (drop! h (at 5 1 5) Items/STICK 3)
-    (until h "dirt should join the dirt, and sticks go in the first barrel"
-           #(= [{"minecraft:stick" 3} {"minecraft:dirt" 13}] [(held h other) (held h kin)]))))
+    (until h "four should top up the first barrel and the rest go in the second"
+           #(= [64 {"minecraft:dirt" 8}] [(get (held h first-chest) "minecraft:dirt") (held h second-chest)]))))
 
 (defn a-broomsedge-loses-nothing
   "It leaves what does not fit, or has nowhere to go, and never puts two where one goes."
@@ -463,6 +791,140 @@
                            (.assertTrue h (= [{"minecraft:iron_ingot" 2} {"minecraft:dirt" 2}] [(lying h pool) (held h barrel)])
                                         (str "only the dirt should go, found " (lying h pool) " and " (held h barrel)))
                            (.succeed h)))))
+
+(defn everyone-may-take-what-lies-there
+  "Nothing is a Broomsedge's until it takes it: a hopper below comes first, and so does a player who stands there."
+  [^GameTestHelper h]
+  (let [flower (at 3 1 3) barrel (at 4 1 3) grate (at 1 1 1)
+        player (.makeMockPlayer h GameType/SURVIVAL)]
+    (ground! h)
+    (put! h flower :broomsedge)
+    (.setBlock h barrel Blocks/BARREL)
+    (.setBlock h grate Blocks/HOPPER)
+    (drop! h (.above grate) Items/DIRT 3)
+    (drop! h (at 5 1 5) Items/STICK 5)
+    (.runAfterDelay h 40
+                    (fn []
+                      (doseq [item (.getEntitiesOfClass (.getLevel h) ItemEntity (AABB. (.absolutePos h (at 5 1 5))))]
+                        (.playerTouch ^ItemEntity item player))
+                      (.assertTrue h (= [{"minecraft:dirt" 3} {} {}] [(held h grate) (held h barrel) (lying h (at 5 1 5))]) "they should get all of it")
+                      (.succeed h)))))
+
+(defn fire-comes-before-the-broom
+  "An Emberbell takes fuel one tick before a Broomsedge would, and only one piece. Guides count on it."
+  [^GameTestHelper h]
+  (let [bell (at 3 1 3) flower (at 5 1 3) barrel (at 6 1 3)]
+    (ground! h)
+    (put! h flower :broomsedge)
+    (.setBlock h barrel Blocks/BARREL)
+    (put! h bell :emberbell)
+    (drop! h (at 4 1 5) Items/COAL 1)
+    (.runAfterDelay h 55 (fn [] (.assertTrue h (= {"minecraft:coal" 1} (lying h (at 4 1 5))) "for three seconds nobody should touch it")))
+    (.runAfterDelay h 70 (fn []
+                           (.assertTrue h (pos? (long (:burn (.data (living h bell)) 0))) "then it should burn")
+                           (.assertTrue h (= {} (held h barrel)) "and not be swept up")
+                           (drop! h (at 4 1 5) Items/COAL 2)))
+    (.runAfterDelay h 145 (fn []
+                            (.assertTrue h (= {"minecraft:coal" 2} (held h barrel)) "what it is too busy to burn should go in the barrel")
+                            (.succeed h)))))
+
+(defn a-shot-flies-past-flowers
+  "A flower between a caster and its pool takes nothing, but one with nothing beyond it is fed."
+  [^GameTestHelper h]
+  (let [caster (at 1 1 1) bells [(at 3 1 1) (at 4 1 1)] pool (at 6 1 1)
+        other (at 1 1 5) last-bell (at 5 1 5)]
+    (ground! h)
+    (doseq [pos bells] (put! h pos :hearthbell))
+    ;; Dry flowers near a pool would drink from it, so these stay full.
+    (doseq [pos bells] (fill! h pos 100))
+    (put! h pool :stillpool)
+    (put! h last-bell :broomsedge)
+    (caster! h caster pool 160)
+    (caster! h other last-bell 160)
+    (.assertTrue h (= (real h pool) (world/landing (.getLevel h) (real h caster) (:aim (.data (living h caster))))) "it should be aimed at the pool")
+    (until h "both shots should land where they were meant to"
+           #(and (= 160 (mana h last-bell)) (= 360 (+ (long (mana h pool)) (long (mana h (bells 0))) (long (mana h (bells 1)))))
+                 (zero? (mana h caster))))))
+
+(defn a-pool-tells-a-comparator [^GameTestHelper h]
+  (let [pool (at 3 1 3) level (.getLevel h)
+        reads (fn [] (.getAnalogOutputSignal (.getBlockState h pool) level (.absolutePos h pool) Direction/NORTH))]
+    (ground! h)
+    (put! h pool :stillpool)
+    (.setBlock h (at 4 1 3) ^BlockState (.setValue (.defaultBlockState Blocks/COMPARATOR) ComparatorBlock/FACING Direction/WEST))
+    (.setBlock h (at 5 1 3) Blocks/REDSTONE_LAMP)
+    (.assertTrue h (= 0 (reads)) "an empty pool should be silent")
+    (.runAfterDelay h 5 (fn []
+                          (fill! h pool 500000)
+                          (.assertTrue h (= 7 (reads)) "half full, it should say 7")
+                          (until h "and the comparator should light a lamp"
+                                 #(.getValue (.getBlockState h (at 5 1 3)) RedstoneLampBlock/LIT))))))
+
+(defn a-hopper-drains-a-pool
+  "From below, what the pool has made, or what it cannot change. What it still has to change stays. A locked one takes nothing."
+  [^GameTestHelper h]
+  (let [pool (at 2 2 2) hopper (at 2 1 2) shut (at 6 2 6) locked (at 6 1 6)]
+    (ground! h)
+    (doseq [[p b] [[pool hopper] [shut locked]]] (hopper! h b nil 0) (pool! h p 3000))
+    (.setBlock h (at 5 1 6) Blocks/REDSTONE_BLOCK)
+    (drop! h (.above pool) Items/IRON_INGOT 2)
+    (drop! h (.above pool) Items/DIRT 2)
+    (drop! h (.above shut) Items/DIRT 2)
+    (.runAfterDelay h 90 (fn []
+                           (.assertTrue h (= [{"gloamroot:dewsteel_ingot" 1 "minecraft:dirt" 2} {"minecraft:iron_ingot" 1}] [(held h hopper) (lying h pool)])
+                                        (str "found " (held h hopper) " below and " (lying h pool) " in the pool"))
+                           (.assertTrue h (= [{} {"minecraft:dirt" 2}] [(held h locked) (lying h shut)]) "redstone should lock a hopper")
+                           (.succeed h)))))
+
+(defn saplings-become-trees [^GameTestHelper h]
+  (let [flower (at 3 1 3) pool (at 1 1 5)]
+    (ground! h)
+    (pool! h pool 20000)
+    (put! h flower :rainbell)
+    (let [saplings (field! h (.setValue (.defaultBlockState Blocks/OAK_SAPLING) SaplingBlock/STAGE (int 1)))]
+      (until h "one of the saplings should be a tree" #(some (fn [spot] (= Blocks/OAK_LOG (block-at h spot))) saplings)))))
+
+(defn redstone-stops-a-rainbell [^GameTestHelper h]
+  (let [flower (at 2 1 2) crop (at 4 1 2) pool (at 5 1 5)]
+    (ground! h)
+    (pool! h pool 1000)
+    (put! h flower :rainbell)
+    (.setBlock h (at 1 1 2) Blocks/REDSTONE_BLOCK)
+    (wheat! h crop)
+    (.runAfterDelay h 100 (fn []
+                            (.assertTrue h (= [800 200] [(mana h pool) (mana h flower)]) "it should drink, but spend nothing")
+                            (.succeed h)))))
+
+(defn a-broomsedge-reads-frames [^GameTestHelper h]
+  (let [flower (at 3 1 3) ^BlockPos dirt (at 2 1 3) other (at 4 1 3) level (.getLevel h)]
+    (ground! h)
+    (put! h flower :broomsedge)
+    (doseq [pos [dirt other]] (.setBlock h ^BlockPos pos Blocks/BARREL))
+    (let [frame (ItemFrame. level (.absolutePos h (.north dirt)) Direction/NORTH)]
+      (.setItem frame (ItemStack. Items/DIRT))
+      (.addFreshEntity level frame))
+    (drop! h (at 3 1 5) Items/STICK 3)
+    (drop! h (at 5 1 5) Items/DIRT 12)
+    (.runAfterDelay h 70
+                    (fn []
+                      (.assertTrue h (= [{"minecraft:dirt" 12} {"minecraft:stick" 3}] [(held h dirt) (held h other)])
+                                   (str "the frame should sort them, found " (held h dirt) " and " (held h other)))
+                      (.assertTrue h (= :except (world/next-mode! level (real h flower))) "the twig should turn that round")
+                      (drop! h (at 3 1 5) Items/STICK 2)
+                      (.setBlock h other Blocks/AIR)
+                      ;; With the three that spill out of the barrel that went.
+                      (until h "then everything but dirt should go there"
+                             #(= {"minecraft:dirt" 12 "minecraft:stick" 5} (held h dirt)))))))
+
+(defn a-broomsedge-reaches-further-on-mana [^GameTestHelper h]
+  (let [flower (at 0 1 0) chest (at 0 1 1) far (at 7 1 7)]
+    (ground! h)
+    (put! h flower :broomsedge)
+    (.setBlock h chest Blocks/BARREL)
+    (drop! h far Items/DIRT 20)
+    (fill! h flower 100)
+    (until h "it should reach seven blocks, for one mana each time it sweeps"
+           #(= [{"minecraft:dirt" 20} 99] [(held h chest) (mana h flower)]))))
 
 ;; --- supper and hearth ----------------------------------------------------
 
@@ -545,9 +1007,13 @@
    "supperbell"   [3 1 '[gloamroot:mawroot bowl gloamroot:dewsteel_ingot]]
    "hearthbell"   [3 1 '[gloamroot:ashlily furnace gloamroot:dewsteel_ingot]]
    "broomsedge"   [3 1 '[gloamroot:duskwort hopper gloamroot:dewsteel_ingot]]
-   "sporecaster"  [3 3 '[oak_log oak_log oak_log gold_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
-   "copper_sporecaster" [3 3 '[oak_log oak_log oak_log copper_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
+   "foxglove"     [3 1 '[gloamroot:cinderwort dropper gloamroot:dewsteel_ingot]]
+   "gnawthorn"    [3 3 '[_ gloamroot:dewsteel_ingot _ gloamroot:dewsteel_ingot piston gloamroot:dewsteel_ingot _ redstone _]]
+   "forkthorn"    [3 3 '[_ gloamroot:duskwort _ gloamroot:duskwort gloamroot:dewsteel_ingot gloamroot:duskwort _ gloamroot:duskwort _]]
+   "strandcaster"  [3 3 '[oak_log oak_log oak_log gold_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
+   "copper_strandcaster" [3 3 '[oak_log oak_log oak_log copper_ingot gloamroot:duskwort _ birch_log oak_log oak_log]]
    "copper_basin" [3 2 '[copper_ingot _ copper_ingot copper_ingot copper_ingot copper_ingot]]
+   "hollow_crate" [3 3 '[oak_planks birch_planks oak_planks oak_planks gloamroot:duskwort oak_planks oak_planks _ oak_planks]]
    "dowsing_twig" [2 2 '[_ gloamroot:duskwort gloamroot:greyroot _]]
    "changestone"  [3 3 '[mossy_cobblestone gloamroot:dewsteel_ingot mossy_cobblestone gold_ingot gloamroot:dewpearl gold_ingot
                          mossy_cobblestone gloamroot:dewsteel_ingot mossy_cobblestone]]})
@@ -565,7 +1031,8 @@
 
 (defn blocks-drop-themselves [^GameTestHelper h]
   (ground! h)
-  (let [paths ["stillpool" "emberbell" "rainbell" "sporecaster" "changestone" "supperbell" "hearthbell" "broomsedge" "copper_sporecaster" "copper_basin"]
+  (let [paths ["stillpool" "emberbell" "rainbell" "strandcaster" "changestone" "supperbell" "hearthbell" "broomsedge" "copper_strandcaster" "copper_basin" "forkthorn"
+               "hollow_crate" "foxglove"]
         spots (map #(at (* 3 (mod % 3)) 1 (* 3 (quot % 3))) (range))]
     (doseq [[path ^BlockPos pos] (map vector paths spots)]
       (.setBlock h pos ^Block (.getValue BuiltInRegistries/BLOCK (registry/id path)))
@@ -578,7 +1045,6 @@
 
 (defn- greyroot ^Block [] (.getValue BuiltInRegistries/BLOCK (registry/id "greyroot")))
 
-(defn- block-at [^GameTestHelper h ^BlockPos pos] (.getBlock (.getBlockState h pos)))
 
 (defn- lawn! "Grass to stand on, eight by eight." [^GameTestHelper h]
   (doseq [x (range 8) z (range 8)] (.setBlock h (at x 0 z) Blocks/GRASS_BLOCK)))
@@ -679,7 +1145,7 @@
   (let [bell (at 1 1 1) caster (at 2 1 3) basin (at 6 1 6)]
     (ground! h)
     (put! h basin :copper_basin)
-    (put! h caster :copper_sporecaster)
+    (put! h caster :copper_strandcaster)
     (let [[x y z] (real h basin)] (world/aim-at! (.getLevel h) (real h caster) [(+ x 0.5) (+ y 0.3) (+ z 0.5)]))
     (put! h bell :emberbell)
     (drop! h (at 1 1 2) Items/OAK_PLANKS 1)
@@ -689,13 +1155,15 @@
 (defn copper-cannot-make-dewsteel [^GameTestHelper h]
   (let [basin (at 3 1 3)]
     (ground! h)
-    (.setBlock h basin (copper-state :copper_basin 3 false))
-    (.remember (living h basin) {:mana 2600} true)
+    (.setBlock h basin (copper-state :copper_basin 2 false))
+    (.remember (living h basin) {:mana 2800} true)
     (drop! h (at 3 2 3) Items/IRON_INGOT 1)
     (.runAfterDelay h 60 (fn []
-                           (.assertTrue h (= {"minecraft:iron_ingot" 1} (lying h basin)) "even the oldest full basin should fall short")
-                           (.assertTrue h (= 2600 (mana h basin)) "and lose nothing")
-                           (.succeed h)))))
+                           (.assertTrue h (= {"minecraft:iron_ingot" 1} (lying h basin)) "a full basin that is not green all over should fall short")
+                           (.assertTrue h (= 2800 (mana h basin)) "and lose nothing")
+                           (.setBlock h basin (copper-state :copper_basin 3 false))
+                           (.remember (living h basin) {:mana 10000} true)
+                           (until h "but the greenest can" #(= {"gloamroot:dewsteel_ingot" 1} (lying h basin)))))))
 
 (defn copper-greens-and-is-kept [^GameTestHelper h]
   (let [pos (at 3 1 3) level (.getLevel h) ^BlockPos there (.absolutePos h pos)
@@ -713,9 +1181,9 @@
     (ages!)
     (.assertTrue h (= [3 false] (look)) "and then it should green")
     (.assertTrue h (= [:copper_basin_3 2000] [(.kind (living h pos)) (mana h pos)]) "keeping its mana")
-    (.remember (living h pos) {:mana 2600} true)
+    (.remember (living h pos) {:mana 9000} true)
     (use-item! h pos axe)
-    (.assertTrue h (= [[2 false] 2400] [(look) (mana h pos)]) "scraped, it holds less")
+    (.assertTrue h (= [[2 false] 2800] [(look) (mana h pos)]) "scraped, it holds less")
     (.assertTrue h (= 2 (.getDamageValue axe)) "and the axe wears")
     (.succeed h)))
 
@@ -752,15 +1220,43 @@
   (let [caster (at 1 1 6) pool (at 1 1 1)]
     (ground! h)
     (put! h pool :stillpool)
-    (put! h caster :sporecaster)
+    (put! h caster :strandcaster)
     (.remember (living h caster) {:mana 160} true)
     (until h "it should still fire, and hit the pool to its north" #(= 160 (mana h pool)))))
 
+(defn old-names-still-work
+  "A Strandcaster was a Sporecaster until 2026 ended, and worlds from then must keep theirs."
+  [^GameTestHelper h]
+  (doseq [[old kind] {"sporecaster" :strandcaster, "copper_sporecaster" :copper_strandcaster}]
+    (let [^Block block (@registry/blocks kind)]
+      (.assertTrue h (identical? block (.getValue BuiltInRegistries/BLOCK (registry/id old))) (str old " should still be a block"))
+      (.assertTrue h (identical? (.asItem block) (.getValue BuiltInRegistries/ITEM (registry/id old))) (str old " should still be an item"))
+      ;; And as a saved world has them.
+      (let [ops   (.createSerializationContext (.registryAccess (.getLevel h)) NbtOps/INSTANCE)
+            read  (fn [^Codec codec text] (.getOrThrow (.parse codec ops (TagParser/parseCompoundFully text))))
+            state (read BlockState/CODEC (str "{id:\"gloamroot:" old "\"}"))
+            stack (read ItemStack/CODEC (str "{id:\"gloamroot:" old "\",count:3}"))]
+        (.assertTrue h (identical? block (.getBlock ^BlockState state)) (str "a saved " old " should load as a block"))
+        (.assertTrue h (.is ^ItemStack stack (.asItem block)) (str "a saved " old " should load as an item")))))
+  (.succeed h))
+
+(defn a-caster-tells-which-way-a-burst-came
+  [^GameTestHelper h]
+  (let [from (at 1 1 1) to (at 5 1 1)]
+    (ground! h)
+    (put! h to :strandcaster)
+    (caster! h from to 160)
+    (until h "it should show what came in from the west"
+           #(let [{:keys [dir lit]} (:hit (.data (living h to)))]
+              (and dir (< 0.9 (double (first dir))) (= 0 lit) (= 160 (mana h to)))))))
+
 (def spoiled
   "Saved text that should do no harm: a kind, and what its save says."
-  [[:sporecaster "{:mana 500, :aim [1.0]}"]
-   [:sporecaster "{:mana 0, :shot {:dir nil, :born 1}}"]
-   [:sporecaster "{:mana 0, :shot {:dir [0.0 0.0 1.0], :born 9000000000000000000}}"]
+  [[:strandcaster "{:mana 500, :aim [1.0]}"]
+   [:strandcaster "{:mana 0, :shot {:dir nil, :born 1}}"]
+   [:strandcaster "{:mana 0, :shot {:dir [0.0 0.0 1.0], :born 9000000000000000000}}"]
+   [:strandcaster "{:fitted :nothing}"]
+   [:strandcaster "{:mana 0, :fitted :gnawthorn, :shot {:dir [0.0 0.0 1.0], :born 1, :fitted :gnawthorn, :bitten -5}}"]
    [:stillpool   "{:mana \"lots\"}"]
    [:stillpool   "[1 2 3]"]
    [:stillpool   "{:mana"]

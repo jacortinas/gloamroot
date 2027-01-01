@@ -17,7 +17,7 @@
            (net.minecraft.world.level.block.state BlockBehaviour$OffsetType BlockBehaviour$Properties BlockState)
            (net.minecraft.world.level.material PushReaction)
            (net.minecraft.world.phys.shapes Shapes VoxelShape)
-           (gloamroot.shell CopperBlock Greyroot Infusion LivingBlock LivingBlockEntity WildFlower Wisp)))
+           (gloamroot.shell CopperBlock Greyroot HollowCrate HollowCrateBlockEntity Infusion LivingBlock LivingBlockEntity WildFlower Wisp)))
 
 (set! *warn-on-reflection* true)
 
@@ -49,16 +49,17 @@
                (.sound BlockSoundSets/MOSS)
                (glowing 7))})
 
-(defn- pod [props]
+(defn- strands [props]
   {:rooted false
-   :shape  (Block/box 3.0 0.0 3.0 13.0 14.0 13.0)
+   ;; It hangs in the middle of its block and may point any way.
+   :shape  (Block/box 3.0 3.0 3.0 13.0 13.0 13.0)
    :props  (-> ^BlockBehaviour$Properties props
                .noOcclusion
                (.strength 1.0 2.0)
                (.sound BlockSoundSets/WOOD)
                (glowing 5))})
 
-(def ^:private body {:pool basin :spreader pod :generator plant :consumer plant :gatherer plant})
+(def ^:private body {:pool basin :spreader strands :generator plant :consumer plant :gatherer plant :planter plant :splitter plant})
 
 (defn- as-new
   "Says on the item that it is bright, as a hive says it has no honey, so that one picked up again stacks with a new one."
@@ -128,8 +129,12 @@
   (register-greyroot!)
   (register-item! "dowsing_twig" (.stacksTo (Item$Properties.) 1) #(Item. ^Item$Properties %))
   (register-item! "dewsteel_ingot" (Item$Properties.) #(Item. ^Item$Properties %))
+  (register-item! "gnawthorn" (Item$Properties.) #(Item. ^Item$Properties %))
   (register-item! "dewpearl" (.stacksTo (Item$Properties.) 16) #(Item. ^Item$Properties %))
   (register-plain! "changestone" #(-> ^BlockBehaviour$Properties % (.strength 1.5 6.0) (.sound BlockSoundSets/STONE) (glowing 6)))
+  ;; Its bottom is a hole, so what lies under it is still seen.
+  (register-plain! "hollow_crate" #(-> ^BlockBehaviour$Properties % .noOcclusion (.strength 2.0 3.0) (.sound BlockSoundSets/WOOD))
+                   #(HollowCrate. %))
   (register-plain! "greenleaf" greenleaf)
   (register-plain! "pale_greenleaf" greenleaf)
   (register-plain! "greenleaf_vein" #(glowing (greenleaf %) 9)))
@@ -140,6 +145,10 @@
           :when (or (nil? age) (zero? (long age)))]
     (swap! blocks assoc kind (register-block! kind)))
   (register-things!)
+  ;; What they were called until 2026 ended. Worlds from then still say so.
+  (doseq [[old new] {"sporecaster" "strandcaster", "copper_sporecaster" "copper_strandcaster"}
+          registry  [BuiltInRegistries/BLOCK BuiltInRegistries/ITEM]]
+    (loader/also-known-as! registry (id old) (id new)))
   (set! LivingBlockEntity/type
         (BlockEntityType. (reify BlockEntityType$BlockEntitySupplier
                             (create [_ pos state]
@@ -147,11 +156,16 @@
                           ;; NeoForge has another constructor like this one.
                           ^Set (set (vals @blocks))))
   (Registry/register BuiltInRegistries/BLOCK_ENTITY_TYPE (id "living") LivingBlockEntity/type)
+  (set! HollowCrateBlockEntity/type
+        (BlockEntityType. (reify BlockEntityType$BlockEntitySupplier (create [_ pos state] (HollowCrateBlockEntity. pos state)))
+                          ^Set (set [(@plain "hollow_crate")])))
+  (Registry/register BuiltInRegistries/BLOCK_ENTITY_TYPE (id "hollow_crate") HollowCrateBlockEntity/type)
   (Registry/register BuiltInRegistries/RECIPE_TYPE (id "infusion") Infusion/TYPE)
   (Registry/register BuiltInRegistries/RECIPE_SERIALIZER (id "infusion") Infusion/SERIALIZER)
   (Registry/register BuiltInRegistries/PARTICLE_TYPE (id "wisp") Wisp/TYPE)
-  (loader/open-to-pipes! (for [[kind block] @blocks :when (= :pool (rules/role kind))] block))
+  (loader/tell-of-recipes! Infusion/TYPE Infusion/SERIALIZER)
+  (loader/open-to-pipes! (cons (@plain "hollow_crate") (for [[kind block] @blocks :when (= :pool (rules/role kind))] block)))
   (loader/add-to-natural-blocks!
    (concat (map @items (concat (keys wild/flowers) ["greyroot"]))
            (vals @blocks)
-           (map @items ["changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig" "greenleaf" "pale_greenleaf" "greenleaf_vein"]))))
+           (map @items ["gnawthorn" "hollow_crate" "changestone" "dewsteel_ingot" "dewpearl" "dowsing_twig" "greenleaf" "pale_greenleaf" "greenleaf_vein"]))))

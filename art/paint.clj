@@ -5,6 +5,63 @@
 ;; Barrowbloom: old stone, black iron, and flowers that remember something. It should pass for part of vanilla:
 ;; sixteen pixels a side, sixteen faces a block at most, muted colours. Magic is the only bright thing.
 
+;; Strandcaster: a pinprick of the Allbough's sky, held in six strands of oak that run to a point of metal.
+;; render.clj draws it from these, because it turns. One sheet for each metal.
+(defn strands!
+  "Four strips of wood side by side, each 4 x 14 with its open end at the bottom, and under them the four sides of the point.
+  The strips: an inner strand's front and back half, then an outer one's. And the same thing for the pocket."
+  [name metal]
+  (let [oak  [0x2F2516 0x5A4629 0x7D6239 0x94764A]
+        dusk [0x1C1926 0x2F2A3F 0x453D5A 0x574D70]
+        wood (fn [strip x up]
+               (let [back? (odd? strip)
+                     skin  (if (and back? (> (+ up (* 2 (mod x 2))) 8)) dusk oak)]
+                 (skin (cond (= 0 x) 2 (= 3 x) 0 (> (noise (+ 71 strip) x up) 0.72) 3 (> (noise (+ 81 strip) x up) 0.4) 2 :else 1))))
+        tip  (fn [x up] (metal (let [c (mod x 5)] (cond (= 0 up) 0 (or (= 1 up) (= 0 c)) 2 (= 4 c) 0 (> (noise 91 x up) 0.75) 2 :else 1))))]
+    (sheet! (str "block/" name) 32
+            (fn [x y]
+              (cond (and (< x 20) (< y 14) (< (mod x 5) 4)) (argb 255 (wood (quot x 5) (mod x 5) (- 13 y)))
+                    (and (< x 20) (<= 16 y 23))             (argb 255 (tip x (- 23 y)))
+                    :else 0)))
+    (icon! name {\a (oak 0) \b (oak 1) \c (oak 2) \d (oak 3) \v (dusk 2) \u (dusk 1) \g (metal 0) \G (metal 1) \h (metal 2)
+                 \n 0x0F111B \t 0x24504F \e 0x122A2C \l 0x24452F \p 0x33203A \s 0x8FA6AE}
+           ".............gh."
+           "...........dgGh."
+           ".........cddgGg."
+           "....bcccddcbgg.."
+           "..bcddccdcb.bc.."
+           ".bcb.tetdcbt.cb."
+           ".cb.tnnpdcpnt.b."
+           ".b.tllndccnpt.b."
+           "ub.elndccnnsebc."
+           "vu.tndccnsnntb.."
+           "vvubdcbnnnnlb..."
+           ".vvucbnnnllcb..."
+           "..uvuteeetcb...."
+           "...uvvuubcb....."
+           "....uuvvub......"
+           "................")))
+
+(strands! "strandcaster" [0x8A5A1C 0xD09A34 0xF6D873])
+
+(let [;; The edge and the leaves stay. What is in the sky moves: four pictures, two by two, each 14 wide in a square of 16.
+      sky  ["....eett......" "..ettnnppp...." ".ettnnnpppprt." ".tllnnnnppprr." "ttlvlnnnnpprrt" "tllvnnnnnnnrrt" "tnllnnnnnnnnpt"
+            "tnnnnnnnnnnnpt" "tsnnnnnnnnnnnt" ".tnnnnnnnnnnt." ".tppnnnnnnllt." "..tpppnsnlvlt." "...tpppnnllt.." ".....ttttt...."]
+      ink  {\n 0x0F111B \t 0x122A2C \e 0x24504F \l 0x13261D \v 0x24452F \p 0x241A33 \r 0x33203A}
+      star {0 0x8FA6AE 1 0x4A5B66}]
+  (sheet! "effect/pinprick" 32
+          (fn [x y]
+            (let [frame (+ (quot x 16) (* 2 (quot y 16)))
+                  [x y] [(mod x 16) (mod y 16)]
+                  c     (get-in sky [y x])]
+              (cond (and (> x 14) (> y 14))                 (argb 255 0xFFFFFF) ; a speck of plain white, for the lights
+                    (or (nil? c) (= \. c))                  0
+                    (or (= \s c) (#{[8 5] [6 8]} [x y]))    (argb 255 (star (mod (+ frame (if (= \s c) 1 0)) 2)))
+                    :else                                   (argb 255 (ink c)))))))
+
+(sheet! "effect/hoop" 19
+        (fn [x y] (let [d (Math/hypot (- x 9) (- y 9))] (if (< 8.2 d 9.5) (argb 255 (if (< (mod (+ (* 3 x) (* 5 y)) 7) 5) 0xFFFFFF 0x8A8A8A)) 0))))
+
 (let [green  {\a 0x26301C \b 0x39482A \c 0x55683A \t 0x8E7D58 \d 0x33491F \e 0x4C6B2C \f 0x6C8C3E}]
 
   ;; Emberbell: a coal kept in an oxblood bell, hung in a cage of thorns
@@ -212,6 +269,45 @@
             (petals (assoc spread :tex sweep))
             (map #(update % :faces dissoc :south) (petals (assoc spread :tex seeds :raise 0.06 :glow 11)))))
 
+  ;; Foxglove: bells the colour of a fox, hung round a stem, with a lit throat to drop seeds from
+  (let [fur   (assoc green \j 0x6B3226 \J 0x47201F \h 0xA9583A \H 0xCC8250 \Y 0xE8B27A \y 0xF6DDA4)
+        stalk (sprite! "foxglove_stalk" fur
+                       ".......f........"
+                       "......fcf......."
+                       ".....f.c.j......"
+                       "......jc.hj....."
+                       ".....jhc.hHj...."
+                       "....jhHc.Hyj...."
+                       "....jHyc..c....."
+                       ".....j.cc......."
+                       ".......cb......."
+                       ".......cb......."
+                       ".ff....cb....ff."
+                       ".eef...cb...fee."
+                       "..dee..cb..eed.."
+                       "...deedcbdeed..."
+                       "....ddecbedd...."
+                       "......dabd......")
+        bell  (sprite! "foxglove_bell" fur
+                       "YyYyY"
+                       "hHYHh"
+                       "jhHhj"
+                       ".jHh."
+                       ".jhh."
+                       "..j..")
+        inner (sprite! "foxglove_throat" fur
+                       "YYyYY"
+                       "HjYYH"
+                       "hYjHh"
+                       ".hHj."
+                       ".JhJ."
+                       "..J..")
+        lip   (sprite! "foxglove_lip" {\y 0xF6DDA4 \u 0xE8B27A} "uyuyu" "..u.." "....." "....." "....." ".....")
+        hung  {:at [8 9.4 8] :r 1.3 :turn 22 :hangs true :tilt 142}]
+    (model! "foxglove" (cross stalk 0 0)
+            (petals (assoc hung :tex bell :inside inner))
+            (map #(update % :faces dissoc :south) (petals (assoc hung :tex lip :raise 0.05 :glow 11)))))
+
   ;; Old stone. By day the runes are only a paler line; at night they are the light.
   (let [stone  [0x4B4D4C 0x626462 0x7A7C79 0x949691]
         moss   [0x46562A 0x5C6E34 0x75883F]
@@ -241,30 +337,108 @@
                                                                    :else (worn 24 x y (mix (stone 1) (stone 2) (* 0.9 (smooth 25 4 x y)))))))))]
       (model! "changestone" (box [0 0 0] [16 16 16] {:all slab}) (box [-0.04 -0.04 -0.04] [16.08 16.08 16.08] {:all sigil} :glow 15))))
 
-  ;; Sporecaster: a dark oak war-horn bound in iron
-  (let [oak [0x2A1C12 0x3E2A19 0x553A22 0x6C4C2D] iron [0x3A3B3F 0x5A5C62 0x84878D 0xA9ACB0]
-        root (sprite! "sporecaster_roots" green
-                      "................" "................" "................" "................" "................" "................"
-                      "................" "................" "................" "................"
+  ;; Hollow Crate: old oak and iron straps, with a mouth where its bottom should be
+  (let [oak   [0x35251A 0x573D29 0x755438 0x92704A] iron [0x3A3B3F 0x5A5C62 0x84878D]
+        plank (fn [seed x y] (cond (zero? (mod y 4)) (oak 0)
+                                   (= x (mod (* 7 (inc (quot y 4))) 16)) (oak 0)
+                                   :else (mix (pal oak (+ 0.3 (* 0.55 (smooth seed 5 x (* 4 y))))) (if (> (noise seed x y) 0.5) 0xFFFFFF 0x000000) 0.04)))
+        strap (fn [x y] (if (zero? (mod (+ x y) 5)) (iron 2) (iron (if (even? (+ x y)) 1 0))))
+        rows  ["................" "................" "................" "................" "................"
+               "................" "....v......v...." ".....v....v....." "......v..v......" ".......vv......." "................"]
+        arrow (fn [x y] (= \v (get-in rows [y x])))
+        side  (texture! "hollow_crate_side" 16 16
+                        (fn [x y]
+                          (let [fang (#{2 3 6 9 12 13} x)] ; the planks end in a ragged edge
+                            (cond (and (= 15 y) (not fang)) 0
+                                  (or (#{0 15} x) (= 0 y))  (argb 255 (oak (if (or (= 0 x) (= 0 y)) 3 1)))
+                                  (#{1 14} x)               (argb 255 (strap x y))
+                                  (arrow x y)               (argb 255 0xC9B78A)
+                                  :else                     (argb 255 (plank 31 x y))))))
+        lid   (texture! "hollow_crate_top" 16 16
+                        (fn [x y]
+                          (let [e (min x y (- 15 x) (- 15 y))]
+                            (argb 255 (cond (zero? e) (oak (if (or (= 0 x) (= 0 y)) 3 1))
+                                            (= 1 e)   (strap x y)
+                                            :else     (plank 32 y x))))))
+        mouth (texture! "hollow_crate_bottom" 16 16
+                        (fn [x y] (let [e (min x y (- 15 x) (- 15 y))] (cond (zero? e) (argb 255 (oak 1)) (= 1 e) (argb 255 (oak 0)) :else 0))))
+        dark  (texture! "hollow_crate_inside" 16 16
+                        (fn [x y] (argb 255 (mix (plank 33 x y) 0x0A0608 (- 0.85 (* 0.03 y))))))]
+    (model! "hollow_crate"
+            (box [0 0 0] [16 16 16] {:side side :up lid :down mouth})
+            (box [2 14 2] [12 2 12] {:all dark} :only #{:down})
+            (box [0 0 2] [2 14 12] {:all dark} :only #{:east}) (box [14 0 2] [2 14 12] {:all dark} :only #{:west})
+            (box [2 0 0] [12 14 2] {:all dark} :only #{:south}) (box [2 0 14] [12 14 2] {:all dark} :only #{:north})))
+
+  ;; Forkthorn: four thorns that close about a pinprick. This is the stem, forkthorn.clj draws the rest, which moves
+  (let [stem (sprite! "forkthorn_stem" (assoc green \1 0x2A1B33 \2 0x3E2A50 \3 0x53396C \4 0x6C4C88)
                       "................"
-                      ".e............e."
-                      "fee...tccb..eeef"
-                      ".ddee.tcbb.eedd."
-                      "...ddectbbedd..."
-                      ".....daabbd.....")]
-    (pod! "sporecaster"
-          (fn [x y] (argb 255 (cond (#{3 12} y) (iron (if (zero? (mod (+ x 2) 5)) 3 2)) (#{4 13} y) (iron 0)
-                                    (zero? (mod x 4)) (oak 0) :else (pal oak (+ 0.25 (* 0.7 (smooth 31 2 x (* 0.4 y))))))))
-          (fn [x y] (let [d (Math/hypot (- x 7.5) (- y 7.5))] (argb 255 (cond (> d 7.4) (iron 1) (> d 6) (iron 2) (> d 4.6) (oak 0) (> d 3) 0x1E4A4C (> d 1.6) 0x3C9A98 :else 0xBDF0E8))))
-          (fn [x y] (argb 255 (pal [0x46562A 0x5C6E34 0x75883F] (smooth 32 2 x y) x y)))
-          (fn [x y] (argb 255 (cond (< y 2) (iron 3) (> y 13) (iron 0) :else (pal iron (+ 0.3 (* 0.4 (smooth 33 3 x y))))))))
-    (model! "sporecaster" (cross root 0 0) (box [4 0 4] [8 2 8] {:all (texture! "sporecaster_moss" 8 8 (fn [x y] (argb 255 (pal [0x46562A 0x5C6E34 0x75883F] (smooth 34 2 x y) x y))))})))
+                      "................"
+                      "................"
+                      "................"
+                      "................"
+                      "................"
+                      "................"
+                      "................"
+                      "................"
+                      "................"
+                      ".f............f."
+                      ".ef..........fe."
+                      "..ee..3232..ee.."
+                      "..dee..32..eed.."
+                      "...ddee23eedd..."
+                      ".....dd12dd.....")]
+    (model! "forkthorn" (cross stem 0 0)))
+
+  ;; The two strips of a thorn, root at the bottom: its upper half, which ends in light, and its lower one
+  (let [bark [0x35244A 0x523A6E 0x694C86 0x8562A6]
+        skin (fn [seed x y] (bark (cond (= 0 (mod x 5)) 2 (= 3 (mod x 5)) 0 (> (noise seed x y) 0.75) 3 (> (noise (inc (long seed)) x y) 0.35) 2 :else 1)))]
+    (texture! "forkthorn" 16 16
+              (fn [x y]
+                (cond (or (> y 13) (= 4 x) (> x 8)) 0
+                      (> x 4)                       (argb 255 (mix (skin 53 x y) 0x1C1226 0.18))
+                      (< y 3)                       (argb 255 (cond (#{0 3} x) 0x3C9A98 (< y 2) 0xBDF0E8 :else 0x67C9CF))
+                      :else                         (argb 255 (skin 51 x y))))))
+
+  ;; The same for a Gnawthorn's three hooks, in Dewsteel: a tip that glows, and the half that grips the wood
+  (let [steel [0x3F5257 0x637C80 0x93ABAC 0xC9DAD7]
+        skin  (fn [seed x y] (steel (cond (= 0 (mod x 5)) 2 (= 3 (mod x 5)) 0 (> (noise seed x y) 0.75) 3 (> (noise (inc (long seed)) x y) 0.35) 2 :else 1)))]
+    (texture! "gnawthorn" 16 16
+              (fn [x y]
+                (cond (or (> y 13) (= 4 x) (> x 8)) 0
+                      (> x 4)                       (argb 255 (mix (skin 63 x y) 0x1E2629 0.22))
+                      (< y 4)                       (argb 255 (cond (#{0 3} x) 0xB9702A (< y 2) 0xFCE9B0 :else 0xF0B64A))
+                      :else                         (argb 255 (skin 61 x y))))))
+
+  ;; A pinprick too small to be round: awake twice over, and asleep under them. The rest is white, for lights
+  (let [sky  [".ppnn." "pnsnnt" "nnnnpt" "tnnpns" "tsnnnn" ".ttnn."]
+        ink  {\n 0x0F111B \p 0x2A1D3C \t 0x17323A}
+        dull {\n 0x1E1629 \p 0x2C2039 \t 0x241A30 \s 0x4A3B5C}]
+    (sheet! "effect/speck" 16
+            (fn [x y]
+              (let [c (get-in sky [(mod y 8) (mod x 8)])]
+                (cond (and (> x 7) (> y 7))   (argb 255 0xFFFFFF)
+                      (or (nil? c) (= \. c)) 0
+                      (> y 7)                 (argb 255 (dull c))
+                      (= \s c)                (argb 255 (if (= (even? (+ x y)) (> x 7)) 0x7A9099 0x3F4E5A))
+                      :else                   (argb 255 (ink c)))))))
 
   ;; Mana like moonlit water, and motes the size vanilla draws them
-  (sheet! "block/mana" 32 (fn [x y] (let [t (waves 32 (* 2 (quot x 2)) (* 2 (quot y 2)))] (argb 240 (cond (> t 0.88) 0xE6FBF8 (> t 0.68) 0x8AD6D4 (> t 0.36) 0x4A9EAC :else 0x2C6E86)))))
-  (sheet! "particle/wisp" 8 (fn [x y] (let [d (+ (Math/abs (- x 3.5)) (Math/abs (- y 3.5)))] (argb (cond (< d 1.5) 255 (< d 2.5) 120 :else 0) 0xFFFFFF))))
-  (sheet! "effect/burst" 16 (fn [x y] (let [dx (Math/abs (- x 7.5)) dy (Math/abs (- y 7.5)) d (+ dx dy)]
-                                        (argb (cond (< d 3.5) 255 (and (< (min dx dy) 1) (< d 7.5)) 200 (< d 5.5) 130 (< (Math/hypot dx dy) 6.6) 45 :else 0) 0xFFFFFF))))
+  (let [water (fn [x y] (let [t (waves 32 (* 2 (quot x 2)) (* 2 (quot y 2)))] (cond (> t 0.88) 0xE6FBF8 (> t 0.68) 0x8AD6D4 (> t 0.36) 0x4A9EAC :else 0x2C6E86)))]
+    (sheet! "block/mana" 32 (fn [x y] (argb 240 (water x y))))
+    ;; And where it seems to have no floor: darker in three steps, with a ragged edge
+    (sheet! "block/mana_deep" 32
+            (fn [x y]
+              (let [[i j] [(quot x 2) (quot y 2)]
+                    edge  (+ (min i j (- 15 i) (- 15 j)) (* 1.6 (noise 88 (quot i 2) (quot j 2))) -0.8)
+                    deep  (/ (Math/round (* 3.0 (clamp 0.0 1.0 (/ (- edge 1.5) 4.0)))) 3.0)]
+                (argb 240 (mix (water x y) 0x10254E (* 0.6 deep)))))))
+  (sheet! "particle/wisp" 8 (fn [x y] (let [d (Math/hypot (- x 3.5) (- y 3.5))] (argb (cond (< d 1.0) 255 (< d 2.2) 190 (< d 3.0) 90 (< d 3.7) 30 :else 0) 0xFFFFFF))))
+  ;; Light with no edge to it. The ray runs from a thin tail on the left to a round head on the right
+  (sheet! "effect/burst" 32 (fn [x y] (let [d (/ (Math/hypot (- x 15.5) (- y 15.5)) 15.5)] (argb (long (* 255 (Math/pow (max 0.0 (- 1.0 d)) 1.6))) 0xFFFFFF))))
+  (sheet! "effect/ray" 64 (fn [x y] (let [t (/ (+ x 0.5) 64.0)
+                                          d (/ (Math/abs (- y 31.5)) 32.0 (max 0.02 (Math/pow t 0.6)))]
+                                      (argb (long (* 255 (Math/pow t 1.3) (Math/pow (max 0.0 (- 1.0 d)) 1.5))) 0xFFFFFF))))
 
   ;; What you hold: each plant from the front, at the size it is seen
   (icon! "emberbell" (assoc green \p 0x33161F \q 0x57232C \r 0x7C3638 \g 0xA85A2A \G 0xDE9440 \y 0xF0A63C \Y 0xF8E0A0 \o 0xD9641E)
@@ -356,6 +530,60 @@
          "...ddeed2eedd..."
          ".....dd11dd.....")
 
+  (icon! "foxglove" (assoc green \j 0x6B3226 \h 0xA9583A \H 0xCC8250 \Y 0xE8B27A \y 0xF6DDA4)
+         ".......ff......."
+         "......fccf......"
+         "......jhc......."
+         ".....jhHcjj....."
+         ".....jHHchHj...."
+         ".....yYy.hHHj..."
+         "....jj.ccyYyY..."
+         "...jhHj.cb.jj..."
+         "...hHHhjcbjhHj.."
+         "..jHHHj.cbjHHHj."
+         "..yYyYy.cbhHHHh."
+         "..f.....cbyYyYy."
+         ".eef...cb....ff."
+         "..dee..cb..eee.."
+         "...deedcbdeed..."
+         ".....ddabdd.....")
+
+  (icon! "gnawthorn" {\k 0x1E2629 \d 0x3F5257 \m 0x637C80 \l 0x93ABAC \w 0xFCE9B0 \a 0xF0B64A \o 0xB9702A \b 0x5A4629 \B 0x7D6239 \n 0x2F2516}
+         "................"
+         "...w........w..."
+         "..aa...ww...aa.."
+         ".oa....aa....ao."
+         ".lo....aa....ol."
+         "klm...kllk...mlk"
+         "klmk..klmk..kmlk"
+         ".klmk.klmk.kmlk."
+         "..klmkklmkkmlk.."
+         "...klmklmkmlk..."
+         "....kdmlmmdk...."
+         ".....nBbBbn....."
+         ".....nbBbBn....."
+         "......nbbn......"
+         ".......nn......."
+         "................")
+
+  (icon! "forkthorn" (assoc green \1 0x35244A \2 0x523A6E \3 0x694C86 \4 0x8562A6 \c 0x3C9A98 \w 0xBDF0E8 \n 0x0F111B \p 0x2A1D3C)
+         ".......wc......."
+         ".......cc......."
+         ".wc....34....cw."
+         ".c4....33....4c."
+         "..43..3432..34.."
+         "..343.3432.342.."
+         "...3433332343..."
+         "...3343pnnp32..."
+         "....3343np2....."
+         ".....3343p2....."
+         "......4332......"
+         ".......32......."
+         ".f....3232....f."
+         ".eed...32...dee."
+         "..ddeed23deedd.."
+         ".....dd12dd.....")
+
   (icon! "dowsing_twig" {\d 0x2A1C12 \b 0x553A22 \B 0x7C5C38 \g 0x4C6B2C \G 0x6C8C3E \c 0x4A9EAC \w 0xE6FBF8}
          "................"
          "............cc.."
@@ -391,13 +619,16 @@
          "....kkkk........"
          "................")
   (sheet! "item/dewpearl" 16
-          (fn [x y] ; a bead of still mana, lit from the upper left
+          (fn [x y] ; a bead of still mana, lit from the upper left, with three faint stars in it
             (let [r (Math/hypot (- x 7.5) (- y 7.5))
-                  l (/ (Math/hypot (- x 5.0) (- y 4.5)) 9.5)]
+                  l (/ (Math/hypot (- x 5.0) (- y 4.5)) 9.5)
+                  skin (pal [0xC4E8E4 0x8AD6D4 0x4A9EAC 0x2C6E86 0x2F4468] l x y)]
               (cond (> r 6.3)                                0
                     (> r 5.4)                                (argb 255 0x1E3A44)
                     (< (Math/hypot (- x 5.0) (- y 5.0)) 1.2) (argb 255 0xF2FBFF)
-                    :else                                    (argb 255 (pal [0xC4E8E4 0x8AD6D4 0x4A9EAC 0x2C6E86 0x2F4468] l x y)))))))
+                    (#{[9 7] [6 9] [9 11]} [x y])            (argb 255 (if (= 7 y) 0xC9F4F4 0x8FC4CC))
+                    (< (Math/hypot (- x 8) (- y 8.5)) 3.6)   (argb 255 (mix skin 0x0A142C 0.42))
+                    :else                                    (argb 255 skin))))))
 
 ;; The wild flowers. Smaller and plainer than what is made from them, and at most twelve faces, as many stand together.
 (let [green {\a 0x26301C \b 0x39482A \c 0x55683A \t 0x8E7D58 \d 0x33491F \e 0x4C6B2C \f 0x6C8C3E}]
@@ -638,13 +869,7 @@
               sheet (fn [seed x y base] (pal metal (+ base (* 0.3 (smooth seed 3 x y)) (* 0.16 (noise seed x y)))))
               ;; Green runs down from the seams first.
               rivet (fn [on x y otherwise] (cond (on x y) (metal 3) (on (dec x) (dec y)) (metal 0) :else otherwise))]]
-  (pod! (named "copper_sporecaster")
-        (fn [x y] (argb 255 (cond (#{3 12} y) (rivet (fn [x _] (= 2 (mod x 5))) x y (metal 2)) (#{4 13} y) (metal 0)
-                                  (zero? (mod x 8)) (metal 0) :else (sheet 61 x y 0.2))))
-        (fn [x y] (let [d (Math/hypot (- x 7.5) (- y 7.5))]
-                    (argb 255 (cond (> d 7.4) (metal 0) (> d 6) (metal 3) (> d 4.6) deep (> d 3) 0x1E4A4C (> d 1.6) 0x357F7E :else 0x9AD2C8))))
-        (fn [x y] (argb 255 (pal [0x46562A 0x5C6E34 0x75883F] (smooth 32 2 x y) x y)))
-        (fn [x y] (argb 255 (cond (< y 2) (metal 3) (> y 13) (metal 0) :else (sheet 63 x y 0.3)))))
+  (strands! (named "copper_strandcaster") metal)
   (let [side (texture! (named "copper_basin_side") 16 8
                        (fn [x y] (argb 255 (cond (= 0 y) (metal 3) (= 7 y) (metal 0) (#{0 15} x) (metal 1) (= 8 x) (metal 0)
                                                  :else (rivet (fn [x y] (and (#{2 6 10 13} x) (#{2 5} y))) x y (sheet 64 x y 0.25))))))

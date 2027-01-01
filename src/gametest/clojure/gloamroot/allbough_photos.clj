@@ -130,7 +130,7 @@
     (check! (= (peek seen) (peek (pop seen))) "they should land on something")
     (check! (= 20.0 (double health)) "falling should not hurt here")))
 
-(defn shoot [^ClientGameTestContext context]
+(defn- shoot-all! [^ClientGameTestContext context]
   (.runOnClient context (reify FailableConsumer
                           (accept [_ client]
                             (let [options (.-options ^Minecraft client)]
@@ -171,3 +171,6 @@
         (check! (= "minecraft" (on-client context (fn [_] (.getNamespace (.getLocation (RenderPipelines/sky (RenderPipelines$SkyParameters. SkyRenderer$SkyElement/END_SKY)))))))
                 "the End should have its own sky back")
         (photo context "27-home-again")))))
+
+(defn shoot [context]
+  (when-not (System/getenv "GLOAMROOT_ONLY") (shoot-all! context)))
